@@ -6,6 +6,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-26
+
 ### Added
 
 - **SSHRUST becomes Roselet**: new name everywhere, new logo, a prompt whose cursor is a stoat, readable without telling its hues apart. At the first start, hosts, keychain, approved host keys, settings and plugins are copied from the `sshrust` folder to `roselet`; the old folder is not changed.
@@ -21,7 +23,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 - New session logs go to `Documents/Roselet/logs` unless you chose a folder; the logs already in `Documents/SSHRUST/logs` stay there.
 - The command is now `roselet`, and the test variables start with `ROSELET_` (the `SSHRUST_` ones are still read).
 - A plugin made for a newer version of the app no longer stops the others: the Plugins page says it needs a newer version, and its approval is kept.
-- Plugins export `roselet_api`, `roselet_alloc` and `roselet_handle`; the old `sshrust_*` names are still accepted, so published plugins keep working. A plugin built with the new SDK does not load in 0.4.1.
+- Plugins export `roselet_api`, `roselet_alloc` and `roselet_handle`; the old `sshrust_*` names are still accepted, so published plugins keep working. A plugin built with the new SDK does not load in 0.4.2 and older.
 - The Docker plugin now lives only in [its own repository](https://github.com/hermash-git/sshrust-docker); the copy in `plugins/docker` is gone.
 
 ## [0.4.2] — 2026-12-26
