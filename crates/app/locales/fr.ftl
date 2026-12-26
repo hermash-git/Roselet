@@ -462,6 +462,8 @@ snippets-confirm-title = Exécuter dans { $count } sessions ?
 ## Coque de l’application (app.rs)
 
 app-no-home = dossier personnel introuvable : impossible d’enregistrer les hôtes
+app-data-imported = Vos données de SSHRUST ont été copiées dans Roselet. L’ancien dossier n’a pas changé : { $folder }
+app-data-not-imported = Vos données de SSHRUST n’ont pas pu être copiées dans Roselet ({ $error }). L’ancien dossier est utilisé pour cette fois ; nouvel essai au prochain lancement.
 app-jump-in-progress = Une connexion par rebond est déjà en cours.
 app-old-key-read-only = L’ancienne clé est dans { $file } : SSHRUST ne modifie pas ce fichier. La nouvelle clé sera enregistrée dans SSHRUST et fera foi pour cet hôte. Pour nettoyer aussi OpenSSH :
 app-approved-before-update = approuvée avant la mise à jour

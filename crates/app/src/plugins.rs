@@ -194,18 +194,16 @@ pub enum PluginEvent {
 }
 
 impl PluginsState {
-    /// Dossiers de l'application : plugins dans `<données>/sshrust/plugins`, leurs données
-    /// dans `<données>/sshrust/plugin-data`, accords dans `plugins.toml` à côté de
+    /// Dossiers de l'application : plugins dans `<data>/plugins`, leurs données dans
+    /// `<data>/plugin-data` (`data` : voir `app_dirs`), accords dans `plugins.toml` à côté de
     /// `hosts.toml`. `SSHRUST_PLUGINS_DIR` et `SSHRUST_PLUGIN_DATA_DIR` permettent d'autres
     /// dossiers pour les essais.
-    pub fn detect(paths: Option<&crate::storage::Paths>) -> Self {
-        let (Some(paths), Some(dirs)) = (paths, directories::ProjectDirs::from("", "", "sshrust"))
-        else {
+    pub fn detect(paths: Option<&crate::storage::Paths>, data: Option<&Path>) -> Self {
+        let (Some(paths), Some(data)) = (paths, data) else {
             return Self::empty();
         };
         let var =
             |name: &str, default: PathBuf| std::env::var_os(name).map_or(default, PathBuf::from);
-        let data = dirs.data_dir();
         let approvals = paths
             .hosts_file
             .parent()

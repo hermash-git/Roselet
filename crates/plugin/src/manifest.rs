@@ -12,6 +12,7 @@ pub const MAX_TITLE: usize = 32;
 /// anglais), comparés sans casse ni accents : un plugin ne doit pas se faire passer pour une
 /// partie de SSHRUST.
 pub const RESERVED: &[&str] = &[
+    "roselet",
     "sshrust",
     "terminal",
     "hotes",
@@ -339,6 +340,7 @@ title = { fr = "Bonjour", en = "Hello" }
             "Mises à jour",
             "Vault",
             "SSHRUST",
+            "Roselet",
         ] {
             let result = with(
                 r#"title = { fr = "Bonjour", en = "Hello" }"#,

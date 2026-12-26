@@ -12,6 +12,7 @@ use sshrust_core::known_hosts::{self, HostKeyStatus};
 use sshrust_core::{Host, HostAuth, HostStore, Protocol, PublicKey, Zeroizing};
 use sshrust_terminal::{CellMetrics, TerminalEvent, TerminalView};
 
+use crate::app_dirs::{AppDirs, Import};
 use crate::chain::{Chain, Step};
 use crate::form::{FormAction, FormMessage, HostForm};
 use crate::locking::{
@@ -366,7 +367,8 @@ pub enum Message {
 
 impl App {
     pub fn new() -> Self {
-        let paths = Paths::detect();
+        let dirs = AppDirs::detect();
+        let paths = dirs.as_ref().and_then(|d| Paths::detect(&d.config));
         let settings_path = paths
             .as_ref()
             .map(|p| settings::settings_path(&p.hosts_file));
@@ -378,8 +380,19 @@ impl App {
         crate::i18n::set(settings.language.resolve());
         let mut app = Self::with(paths, settings, settings_path);
         app.count_ssh_config_hosts();
-        app.plugins = crate::plugins::PluginsState::detect(app.paths.as_ref());
+        app.plugins = crate::plugins::PluginsState::detect(
+            app.paths.as_ref(),
+            dirs.as_ref().map(|d| d.data.as_path()),
+        );
         app.refresh_plugin_hosts();
+        match dirs.map(|d| d.import) {
+            Some(Import::Done { previous }) => app.info(t!(
+                "app-data-imported",
+                folder = previous.display().to_string()
+            )),
+            Some(Import::Failed { error }) => app.error(t!("app-data-not-imported", error = error)),
+            Some(Import::None) | None => {}
+        }
         app
     }
 

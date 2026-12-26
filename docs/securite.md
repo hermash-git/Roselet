@@ -779,6 +779,24 @@ Tests : plugin (78) avec des réponses enregistrées, `docker_link` pour le POST
 - Limite : une case héritée **avant** cette version ne se distingue pas d'une case choisie.
   Vérifiez une fois les hôtes cochés dans la carte du plugin Docker.
 
+## Données copiées de SSHRUST vers Roselet (36b) — 2026-12-26, à relire
+
+Au premier lancement sous le nouveau nom, les dossiers `sshrust` (hôtes, coffre chiffré,
+`known_hosts`, réglages, plugins et leurs données) sont copiés vers `roselet` (`app_dirs.rs`).
+
+- La copie se fait dans un dossier à côté, puis un seul renommage : une copie interrompue n'est
+  jamais prise pour une copie complète. Les droits des fichiers sont gardés (0600), les nouveaux
+  dossiers sont en 0700.
+- Si la copie échoue, l'ancien dossier sert pour ce lancement et un message le dit. S'ouvrir vide
+  ferait perdre les clés de serveur approuvées : chaque serveur redeviendrait inconnu, et une clé
+  modifiée ne serait plus bloquée.
+- Le coffre est copié chiffré ; rien n'est déchiffré.
+- **L'ancien dossier reste.** Son coffre garde le mot de passe maître qu'il avait : le changer
+  dans Roselet ne change pas l'ancienne copie. Supprimez l'ancien dossier quand Roselet vous
+  convient.
+- Après la copie, les deux dossiers sont indépendants : une clé d'hôte approuvée dans l'un est
+  inconnue de l'autre.
+
 ## Dossiers et réglages hérités (22) — 2026-12-15
 
 Code : `crates/core/src/hosts.rs` (`Folder`, `HostStore::resolve`, `first_jump_error`).

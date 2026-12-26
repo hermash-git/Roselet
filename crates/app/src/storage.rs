@@ -1,6 +1,6 @@
 //! Emplacements des fichiers et petites aides liées au temps.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use sshrust_core::KnownHosts;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -22,7 +22,7 @@ pub struct Paths {
 }
 
 impl Paths {
-    /// `~/.config/sshrust/hosts.toml` sous Linux, équivalents macOS/Windows via `directories`.
+    /// `hosts.toml` et ses voisins dans le dossier `config` de `app_dirs`.
     /// `SSHRUST_HOSTS_FILE`, `SSHRUST_SSH_CONFIG`, `SSHRUST_KNOWN_HOSTS` et
     /// `SSHRUST_SSH_KNOWN_HOSTS` permettent d'utiliser d'autres fichiers (essais, tests
     /// manuels) sans toucher à la vraie configuration.
@@ -31,12 +31,9 @@ impl Paths {
         KnownHosts::new(&self.known_hosts, vec![self.ssh_known_hosts.clone()])
     }
 
-    pub fn detect() -> Option<Self> {
+    pub fn detect(config_dir: &Path) -> Option<Self> {
         let base = directories::BaseDirs::new()?;
         let home = base.home_dir().to_owned();
-        let config_dir = directories::ProjectDirs::from("", "", "sshrust")?
-            .config_dir()
-            .to_owned();
         let var =
             |name: &str, default: PathBuf| std::env::var_os(name).map_or(default, PathBuf::from);
         Some(Self {

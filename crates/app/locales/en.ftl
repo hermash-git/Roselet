@@ -454,6 +454,8 @@ snippets-confirm-title = Run in { $count } sessions?
 ## Application shell (app.rs)
 
 app-no-home = home folder not found: hosts cannot be saved
+app-data-imported = Your SSHRUST data was copied to Roselet. The old folder was not changed: { $folder }
+app-data-not-imported = Your SSHRUST data could not be copied to Roselet ({ $error }). The old folder is used this time; Roselet will try again at the next start.
 app-jump-in-progress = A connection through a jump host is already in progress.
 app-old-key-read-only = The old key is in { $file }: SSHRUST does not modify this file. The new key will be saved in SSHRUST and will be trusted for this host. To clean up OpenSSH as well:
 app-approved-before-update = approved before the update

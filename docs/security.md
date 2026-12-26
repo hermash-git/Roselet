@@ -753,6 +753,22 @@ Tests: plugin (78) with recorded answers, `docker_link` for the followed POST (1
 - Limit: a tick inherited **before** this version cannot be told from a chosen one. Check the hosts
   ticked in the Docker plugin's card once.
 
+## Data copied from SSHRUST to Roselet (36b) — 2026-12-26, to be reviewed
+
+At the first start under the new name, the `sshrust` folders (hosts, encrypted vault,
+`known_hosts`, settings, plugins and their data) are copied to `roselet` (`app_dirs.rs`).
+
+- The copy is made in a side folder, then renamed in one go: an interrupted copy is never taken
+  for a complete one. File permissions are kept (0600), new folders are 0700.
+- If the copy fails, the old folder is used for this run and a message says so. Starting empty
+  would drop the approved host keys: every server would look unknown again, and a changed key
+  would no longer be blocked.
+- The vault is copied encrypted; nothing is decrypted.
+- **The old folder stays.** Its vault keeps the master password it had: changing the password in
+  Roselet does not change the old copy. Delete the old folder once Roselet works for you.
+- After the copy the two folders are independent: a host key approved in one is unknown to the
+  other.
+
 ## Folders and inherited settings (22) — 2026-12-15
 
 Code: `crates/core/src/hosts.rs` (`Folder`, `HostStore::resolve`, `first_jump_error`).

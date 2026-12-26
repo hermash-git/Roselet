@@ -1,6 +1,7 @@
 //! Application iced de SSHRUST.
 
 pub mod app;
+pub mod app_dirs;
 pub mod buttons;
 pub mod capture;
 pub mod chain;
