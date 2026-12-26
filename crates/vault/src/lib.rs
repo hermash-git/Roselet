@@ -155,22 +155,8 @@ impl Vault {
             }
             Err(e) => return Err(io(e)),
         };
-        let decryptor = age::Decryptor::new_buffered(&bytes[..])
-            .map_err(|e| VaultError::Corrupted(e.to_string()))?;
-        let identity = age::scrypt::Identity::new(master.clone());
-        let mut reader = decryptor
-            .decrypt(std::iter::once(&identity as &dyn age::Identity))
-            .map_err(|e| match e {
-                age::DecryptError::DecryptionFailed
-                | age::DecryptError::KeyDecryptionFailed
-                | age::DecryptError::NoMatchingKeys => VaultError::WrongPassword,
-                other => VaultError::Corrupted(other.to_string()),
-            })?;
         // Le contenu déchiffré est effacé de la mémoire à la fin de la fonction.
-        let mut plaintext = Zeroizing::new(Vec::new());
-        reader
-            .read_to_end(&mut plaintext)
-            .map_err(|e| VaultError::Corrupted(e.to_string()))?;
+        let plaintext = open(&bytes, master.clone())?;
         let text = std::str::from_utf8(&plaintext)
             .map_err(|_| VaultError::Corrupted("content is not UTF-8".into()))?;
         let contents: Contents =
@@ -238,6 +224,13 @@ impl Vault {
     /// Secret enregistré pour un hôte (copie qui s'efface à la destruction).
     pub fn get(&self, host_id: u64) -> Option<Zeroizing<String>> {
         self.secrets.get(&host_id).cloned()
+    }
+
+    /// Identifiants des hôtes qui ont un secret enregistré.
+    pub fn host_ids(&self) -> Vec<u64> {
+        let mut ids: Vec<u64> = self.secrets.keys().copied().collect();
+        ids.sort_unstable();
+        ids
     }
 
     pub fn contains(&self, host_id: u64) -> bool {
@@ -333,36 +326,74 @@ impl SaveJob {
     /// Chiffre et écrit le coffre de façon atomique (fichier temporaire puis renommage,
     /// droits 0600 sous Unix).
     pub fn write(self) -> Result<()> {
-        let mut recipient = age::scrypt::Recipient::new(self.master.clone());
-        if let Some(log_n) = self.work_factor {
-            recipient.set_work_factor(log_n);
-        }
-        let encryptor =
-            age::Encryptor::with_recipients(std::iter::once(&recipient as &dyn age::Recipient))
-                .map_err(|e| VaultError::Encrypt(e.to_string()))?;
-        let mut encrypted = Vec::new();
-        let mut writer = encryptor
-            .wrap_output(&mut encrypted)
-            .map_err(|e| VaultError::Encrypt(e.to_string()))?;
-        writer
-            .write_all(self.plaintext.as_bytes())
-            .and_then(|()| writer.finish().map(|_| ()))
-            .map_err(|e| VaultError::Encrypt(e.to_string()))?;
-
-        let io = |source| VaultError::Io {
-            path: self.path.clone(),
-            source,
-        };
-        if let Some(dir) = self.path.parent() {
-            std::fs::create_dir_all(dir).map_err(io)?;
-        }
-        let tmp = self.path.with_extension("age.tmp");
-        let mut file = open_private(&tmp).map_err(io)?;
-        file.write_all(&encrypted).map_err(io)?;
-        file.sync_all().map_err(io)?;
-        std::fs::rename(&tmp, &self.path).map_err(io)?;
-        Ok(())
+        let encrypted = encrypt(self.plaintext.as_bytes(), self.master, self.work_factor)?;
+        write_private(&self.path, &encrypted)
     }
+}
+
+/// Chiffre `plaintext` avec un mot de passe (format age, comme le coffre) : fichier d'export
+/// de l'étape 38. Opération lente (~1 s).
+pub fn seal(plaintext: &[u8], password: SecretString) -> Result<Vec<u8>> {
+    encrypt(plaintext, password, None)
+}
+
+fn encrypt(plaintext: &[u8], password: SecretString, work_factor: Option<u8>) -> Result<Vec<u8>> {
+    let mut recipient = age::scrypt::Recipient::new(password);
+    if let Some(log_n) = work_factor {
+        recipient.set_work_factor(log_n);
+    }
+    let encryptor =
+        age::Encryptor::with_recipients(std::iter::once(&recipient as &dyn age::Recipient))
+            .map_err(|e| VaultError::Encrypt(e.to_string()))?;
+    let mut encrypted = Vec::new();
+    let mut writer = encryptor
+        .wrap_output(&mut encrypted)
+        .map_err(|e| VaultError::Encrypt(e.to_string()))?;
+    writer
+        .write_all(plaintext)
+        .and_then(|()| writer.finish().map(|_| ()))
+        .map_err(|e| VaultError::Encrypt(e.to_string()))?;
+    Ok(encrypted)
+}
+
+/// Déchiffre un contenu fait par [`seal`] (ou un coffre) : lente. age refuse un coût `scrypt`
+/// démesuré, donc un fichier piégé ne bloque pas la machine.
+pub fn open(bytes: &[u8], password: SecretString) -> Result<Zeroizing<Vec<u8>>> {
+    let decryptor =
+        age::Decryptor::new_buffered(bytes).map_err(|e| VaultError::Corrupted(e.to_string()))?;
+    let identity = age::scrypt::Identity::new(password);
+    let mut reader = decryptor
+        .decrypt(std::iter::once(&identity as &dyn age::Identity))
+        .map_err(|e| match e {
+            age::DecryptError::DecryptionFailed
+            | age::DecryptError::KeyDecryptionFailed
+            | age::DecryptError::NoMatchingKeys => VaultError::WrongPassword,
+            other => VaultError::Corrupted(other.to_string()),
+        })?;
+    let mut plaintext = Zeroizing::new(Vec::new());
+    reader
+        .read_to_end(&mut plaintext)
+        .map_err(|e| VaultError::Corrupted(e.to_string()))?;
+    Ok(plaintext)
+}
+
+/// Écrit un fichier déjà chiffré de façon atomique (fichier temporaire à côté puis renommage,
+/// droits 0600 sous Unix).
+pub fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
+    let io = |source| VaultError::Io {
+        path: path.to_owned(),
+        source,
+    };
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(io)?;
+    }
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let tmp = PathBuf::from(tmp);
+    let mut file = open_private(&tmp).map_err(io)?;
+    file.write_all(bytes).map_err(io)?;
+    file.sync_all().map_err(io)?;
+    std::fs::rename(&tmp, path).map_err(io)
 }
 
 fn open_private(path: &Path) -> std::io::Result<std::fs::File> {
@@ -408,6 +439,33 @@ mod tests {
 
     fn secret(s: &str) -> Zeroizing<String> {
         Zeroizing::new(s.to_owned())
+    }
+
+    #[test]
+    fn a_sealed_file_opens_only_with_its_password() {
+        let sealed = encrypt(
+            "contenu é".as_bytes(),
+            master(MASTER),
+            Some(TEST_WORK_FACTOR),
+        );
+        let sealed = sealed.unwrap();
+        assert!(!sealed.windows(7).any(|w| w == b"contenu"));
+        let opened = open(&sealed, master(MASTER)).unwrap();
+        assert_eq!(&opened[..], "contenu é".as_bytes());
+        assert!(matches!(
+            open(&sealed, master("autre mot de passe")),
+            Err(VaultError::WrongPassword)
+        ));
+        let mut changed = sealed.clone();
+        *changed.last_mut().unwrap() ^= 1;
+        assert!(matches!(
+            open(&changed, master(MASTER)),
+            Err(VaultError::Corrupted(_))
+        ));
+        assert!(matches!(
+            open(b"pas un export", master(MASTER)),
+            Err(VaultError::Corrupted(_))
+        ));
     }
 
     #[test]

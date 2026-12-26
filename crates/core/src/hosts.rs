@@ -7,6 +7,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{HostKeyPolicy, Target};
 
+mod transfer;
+
+pub use transfer::{Conflict, Counts, HostData, MergeReport, Merged};
+
 /// Version du format de `hosts.toml`.
 pub const FORMAT_VERSION: u32 = 1;
 
@@ -463,7 +467,7 @@ struct HostFile {
 /// et `hosts`, résolus avec les réglages de leurs dossiers, recalculés après chaque
 /// changement. [`hosts`](Self::hosts) et [`get`](Self::get) donnent les hôtes résolus (ceux
 /// qu'on utilise pour se connecter) ; [`raw`](Self::raw) sert au formulaire d'édition.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct HostStore {
     path: PathBuf,
     raw: Vec<Host>,
