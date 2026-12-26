@@ -70,9 +70,14 @@ en demande une nouvelle doit être autorisé à nouveau. L'autorisation est lié
 | Export | Signature | Rôle |
 |---|---|---|
 | `memory` | mémoire | mémoire linéaire du plugin |
-| `sshrust_api` | `() -> i32` | version du protocole : `1` |
-| `sshrust_alloc` | `(len: i32) -> i32` | réserve `len` octets pour le prochain événement, renvoie leur adresse |
-| `sshrust_handle` | `(ptr: i32, len: i32) -> i64` | traite l'événement JSON écrit à `ptr` ; renvoie l'adresse de la réponse JSON dans les 32 bits de poids fort et sa longueur dans ceux de poids faible |
+| `roselet_api` | `() -> i32` | version du protocole : `1` |
+| `roselet_alloc` | `(len: i32) -> i32` | réserve `len` octets pour le prochain événement, renvoie leur adresse |
+| `roselet_handle` | `(ptr: i32, len: i32) -> i64` | traite l'événement JSON écrit à `ptr` ; renvoie l'adresse de la réponse JSON dans les 32 bits de poids fort et sa longueur dans ceux de poids faible |
+
+Les anciens noms `sshrust_api`, `sshrust_alloc` et `sshrust_handle` restent acceptés, les trois
+ensemble : les plugins déjà publiés continuent de marcher. SSHRUST 0.4.1 et les versions d'avant ne
+connaissent que les anciens noms : un plugin construit avec le nouveau SDK demande la prochaine
+version de l'app, mettez donc `api = "0.5"`.
 
 Refusés au chargement : tout import, une fonction de démarrage, plusieurs mémoires, SIMD, mémoire
 64 bits.

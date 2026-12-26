@@ -34,9 +34,9 @@ pub fn replies(by_kind: &[(char, &str)], default: &str) -> Vec<u8> {
         r#"(module
   (memory (export "memory") 4)
   {data}
-  (func (export "sshrust_api") (result i32) i32.const 1)
-  (func (export "sshrust_alloc") (param i32) (result i32) i32.const 131072)
-  (func (export "sshrust_handle") (param $p i32) (param $l i32) (result i64)
+  (func (export "roselet_api") (result i32) i32.const 1)
+  (func (export "roselet_alloc") (param i32) (result i32) i32.const 131072)
+  (func (export "roselet_handle") (param $p i32) (param $l i32) (result i64)
     (local $c i32)
     (local.set $c (i32.load8_u offset=9 (local.get $p)))
     {branches}
@@ -45,20 +45,20 @@ pub fn replies(by_kind: &[(char, &str)], default: &str) -> Vec<u8> {
     wat::parse_str(&wat).expect("valid WAT")
 }
 
-/// Plugin dont `sshrust_handle` a ce corps (doit laisser un i64).
+/// Plugin dont `roselet_handle` a ce corps (doit laisser un i64).
 pub fn handler(body: &str) -> Vec<u8> {
     module(&format!(
-        r#"(func (export "sshrust_handle") (param $p i32) (param $l i32) (result i64) {body})"#
+        r#"(func (export "roselet_handle") (param $p i32) (param $l i32) (result i64) {body})"#
     ))
 }
 
-/// Module complet avec mémoire, `sshrust_api` (1) et `sshrust_alloc`, plus `extra`.
+/// Module complet avec mémoire, `roselet_api` (1) et `roselet_alloc`, plus `extra`.
 pub fn module(extra: &str) -> Vec<u8> {
     wat::parse_str(format!(
         r#"(module
   (memory (export "memory") 4)
-  (func (export "sshrust_api") (result i32) i32.const 1)
-  (func (export "sshrust_alloc") (param i32) (result i32) i32.const 131072)
+  (func (export "roselet_api") (result i32) i32.const 1)
+  (func (export "roselet_alloc") (param i32) (result i32) i32.const 131072)
   {extra})"#
     ))
     .expect("valid WAT")

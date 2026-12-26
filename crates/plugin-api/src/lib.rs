@@ -14,11 +14,11 @@
 //! | Export | Signature | Rôle |
 //! |---|---|---|
 //! | `memory` | mémoire | mémoire linéaire du plugin |
-//! | `sshrust_api` | `() -> i32` | version du protocole : [`API_NUMBER`] |
-//! | `sshrust_alloc` | `(len: i32) -> i32` | réserve `len` octets, renvoie leur adresse |
-//! | `sshrust_handle` | `(ptr: i32, len: i32) -> i64` | traite l'événement JSON écrit à `ptr` |
+//! | `roselet_api` | `() -> i32` | version du protocole : [`API_NUMBER`] |
+//! | `roselet_alloc` | `(len: i32) -> i32` | réserve `len` octets, renvoie leur adresse |
+//! | `roselet_handle` | `(ptr: i32, len: i32) -> i64` | traite l'événement JSON écrit à `ptr` |
 //!
-//! `sshrust_handle` devient propriétaire du tampon de l'événement (il le libère). Il renvoie
+//! `roselet_handle` devient propriétaire du tampon de l'événement (il le libère). Il renvoie
 //! l'adresse de la réponse JSON dans les 32 bits de poids fort et sa longueur dans ceux de
 //! poids faible ; ce tampon reste valable jusqu'à l'appel suivant.
 
@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 pub const API: &str = "0.5";
 /// Versions acceptées dans un manifeste.
 pub const SUPPORTED_APIS: [&str; 5] = ["0.1", "0.2", "0.3", "0.4", "0.5"];
-/// Version du protocole renvoyée par l'export `sshrust_api`.
+/// Version du protocole renvoyée par l'export `roselet_api`.
 pub const API_NUMBER: i32 = 1;
 
 /// Permission qu'un plugin demande dans son manifeste et que l'utilisateur accorde.

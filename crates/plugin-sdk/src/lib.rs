@@ -32,7 +32,7 @@ pub trait Plugin: Default + Send + 'static {
     fn handle(&mut self, event: Event) -> Response;
 }
 
-/// Déclare le plugin : écrit les exports `sshrust_api`, `sshrust_alloc` et `sshrust_handle`.
+/// Déclare le plugin : écrit les exports `roselet_api`, `roselet_alloc` et `roselet_handle`.
 #[macro_export]
 macro_rules! plugin {
     ($plugin:ty) => {
@@ -41,19 +41,19 @@ macro_rules! plugin {
 
         #[allow(unsafe_code)]
         #[unsafe(no_mangle)]
-        pub extern "C" fn sshrust_api() -> i32 {
+        pub extern "C" fn roselet_api() -> i32 {
             $crate::api::API_NUMBER
         }
 
         #[allow(unsafe_code)]
         #[unsafe(no_mangle)]
-        pub extern "C" fn sshrust_alloc(len: i32) -> i32 {
+        pub extern "C" fn roselet_alloc(len: i32) -> i32 {
             $crate::__rt::alloc(len)
         }
 
         #[allow(unsafe_code)]
         #[unsafe(no_mangle)]
-        pub extern "C" fn sshrust_handle(ptr: i32, len: i32) -> i64 {
+        pub extern "C" fn roselet_handle(ptr: i32, len: i32) -> i64 {
             $crate::__rt::handle(&__SSHRUST_PLUGIN, ptr, len)
         }
     };

@@ -16,6 +16,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ### Modifié
 
+- Les plugins exportent `roselet_api`, `roselet_alloc` et `roselet_handle` ; les anciens noms `sshrust_*` restent acceptés, donc les plugins déjà publiés continuent de marcher. Un plugin construit avec le nouveau SDK ne se charge pas dans la 0.4.1.
 - Le plugin Docker vit désormais seulement dans [son propre dépôt](https://github.com/hermash-git/sshrust-docker) ; la copie dans `plugins/docker` est retirée.
 
 ## [0.4.2] — 2026-12-26

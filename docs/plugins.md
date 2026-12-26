@@ -69,9 +69,13 @@ does not run until you allow it again.
 | Export | Signature | Role |
 |---|---|---|
 | `memory` | memory | the plugin's linear memory |
-| `sshrust_api` | `() -> i32` | protocol version: `1` |
-| `sshrust_alloc` | `(len: i32) -> i32` | reserves `len` bytes for the next event, returns their address |
-| `sshrust_handle` | `(ptr: i32, len: i32) -> i64` | handles the JSON event written at `ptr`; returns the address of the JSON response in the high 32 bits and its length in the low 32 bits |
+| `roselet_api` | `() -> i32` | protocol version: `1` |
+| `roselet_alloc` | `(len: i32) -> i32` | reserves `len` bytes for the next event, returns their address |
+| `roselet_handle` | `(ptr: i32, len: i32) -> i64` | handles the JSON event written at `ptr`; returns the address of the JSON response in the high 32 bits and its length in the low 32 bits |
+
+The old names `sshrust_api`, `sshrust_alloc` and `sshrust_handle` are still accepted, all three
+together, so published plugins keep working. SSHRUST 0.4.1 and older only know the old names: a
+plugin built with the new SDK needs the next version of the app, so set `api = "0.5"`.
 
 Refused at load: any import, a start function, several memories, SIMD, 64-bit memory.
 
