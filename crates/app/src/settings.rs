@@ -155,6 +155,26 @@ impl Settings {
         settings.sanitized()
     }
 
+    /// Réglages à exporter : sans ce qui n'a de sens que sur cette machine.
+    pub fn portable(&self) -> Self {
+        self.clone().keeping_local(&Self::default())
+    }
+
+    /// Réglages importés, avec ceux de `local` pour ce qui est propre à une machine : chemins,
+    /// shell, plugins installés, dates de vérification, secrets à oublier.
+    pub fn keeping_local(self, local: &Self) -> Self {
+        Self {
+            log_dir: local.log_dir.clone(),
+            local_shell: local.local_shell.clone(),
+            last_update_check: local.last_update_check,
+            last_plugin_check: local.last_plugin_check,
+            secrets_to_forget: local.secrets_to_forget.clone(),
+            plugin_display: local.plugin_display.clone(),
+            ..self
+        }
+        .sanitized()
+    }
+
     fn sanitized(mut self) -> Self {
         self.terminal_font_size = self
             .terminal_font_size

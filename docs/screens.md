@@ -71,7 +71,8 @@ Goal: the main screen, the one used most.
 - [v0.3] Terminal: show or hide the button bar.
 - [v0.3] Session logs: warning, "Log every session" switch, folder (Choose…, Default), file name template with an example, timestamps, new file after 10 / 50 / 100 / 500 MB.
 - [v0.4] Plugins: warning (a plugin is someone else’s program, isolated, sees no secret), plugin folder with "Refresh", one card per plugin (name, version, author, description, "Unofficial plugin" pill, status: to allow, changed, asks for new permissions, disabled, stopped, active), approval inline with a red "unofficial" box and one switch per permission, "Enabled" switch, per-permission revocation, "Remove approval"; refused folders listed with their reason.
-- [final]: accent colour, custom shortcuts, behaviour on close, backup and restore.
+- [v0.6] Import and export: export = file password twice, "Include the keychain secrets" switch (off by default, only with an open keychain, asks for the master password), "Export…"; import = "Choose a file…", its password, then a preview (hosts, folder settings, snippets: to add / identical / different; server keys; secrets), "Keep mine / Take the file's" when something differs, "Import settings too" (on by default only when the list is empty), "Import" or "Cancel". Everything typed or opened is cleared when the app locks or when another section is opened.
+- [final]: accent colour, custom shortcuts, behaviour on close.
 - Layout: page with sections on the left.
 
 ## 6. SSH key manager [final]

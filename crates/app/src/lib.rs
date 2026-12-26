@@ -44,6 +44,7 @@ pub mod storage;
 pub mod tab;
 pub mod tailscale;
 pub mod theme;
+pub mod transfer;
 pub mod tunnel_session;
 pub mod tunnels;
 pub mod ui;

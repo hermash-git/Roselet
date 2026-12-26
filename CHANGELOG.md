@@ -6,6 +6,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## [Unreleased]
 
+### Added
+
+- **Encrypted export and import** (Settings › Import and export): one `.roselet` file, protected by a password, with hosts, folders, snippets, tunnels, trusted server keys and settings, to open on another machine. Keychain secrets are added only if you ask and type the master password again. The import shows what will change first, never deletes anything and keeps a copy of the previous list.
+
 ## [0.5.0] — 2026-12-26
 
 ### Added

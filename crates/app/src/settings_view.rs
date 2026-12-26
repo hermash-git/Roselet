@@ -16,6 +16,7 @@ use crate::settings::{
 };
 use crate::t;
 use crate::theme::Theme;
+use crate::transfer::{TransferMsg, TransferPage};
 use crate::{fonts, ui};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -26,6 +27,7 @@ pub enum Section {
     Highlighting,
     Logging,
     Security,
+    Transfer,
     Updates,
     Plugins,
 }
@@ -62,6 +64,7 @@ pub enum SettingsMsg {
     LogDefaultDir,
     Preset(Preset, bool),
     Rule(RuleEdit),
+    Transfer(TransferMsg),
 }
 
 /// État de l'écran (champs du changement de mot de passe maître effacés à la fermeture).
@@ -76,6 +79,7 @@ pub struct SettingsPage {
     pub master_message: Option<(String, bool)>,
     /// Règle de surlignage en cours de saisie.
     pub rule_draft: RuleDraft,
+    pub transfer: TransferPage,
 }
 
 /// Raccourcis affichés dans les réglages (ceux que l'application gère vraiment).
@@ -153,9 +157,13 @@ impl App {
         match message {
             SettingsMsg::Section(section) => {
                 if let Some(page) = &mut self.settings_page {
+                    if section != Section::Transfer {
+                        page.transfer = TransferPage::default();
+                    }
                     page.section = section;
                 }
             }
+            SettingsMsg::Transfer(message) => return self.transfer_update(message),
             SettingsMsg::Language(choice) => {
                 self.settings.language = choice;
                 i18n::set(choice.resolve());
@@ -344,6 +352,7 @@ impl App {
             item(t!("settings-section-highlighting"), Section::Highlighting),
             item(t!("settings-section-logging"), Section::Logging),
             item(t!("settings-section-security"), Section::Security),
+            item(t!("settings-section-transfer"), Section::Transfer),
             item(t!("settings-section-updates"), Section::Updates),
             item(t!("settings-section-plugins"), Section::Plugins),
         ]
@@ -356,6 +365,7 @@ impl App {
             Section::Highlighting => self.highlighting_section(page),
             Section::Logging => self.logging_section(),
             Section::Security => self.security_section(page),
+            Section::Transfer => self.transfer_section(&page.transfer),
             Section::Updates => self.updates_section(),
             Section::Plugins => self.plugins_settings_link(),
         };
@@ -388,7 +398,7 @@ impl App {
             .into()
     }
 
-    fn heading<'a>(&'a self, title: String, hint: String) -> Element<'a, Message> {
+    pub(crate) fn heading<'a>(&'a self, title: String, hint: String) -> Element<'a, Message> {
         let t = &self.theme;
         column![
             text(title).size(t.text.xl).color(t.colors.text),
@@ -398,7 +408,7 @@ impl App {
         .into()
     }
 
-    fn label<'a>(&self, label: String) -> Element<'a, Message> {
+    pub(crate) fn label<'a>(&self, label: String) -> Element<'a, Message> {
         text(label)
             .size(self.theme.text.md)
             .color(self.theme.colors.text_muted)

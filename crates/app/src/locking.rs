@@ -113,23 +113,31 @@ pub struct CreateVault {
     pub busy: bool,
 }
 
-/// Transmet un `Vault` (ni `Clone` ni `Debug` exposant) à travers un message, une seule fois.
-#[derive(Clone)]
-pub struct VaultHandoff(Arc<Mutex<Option<Vault>>>);
+/// Transmet une valeur secrète (ni `Clone` ni `Debug` exposant) à travers un message, une
+/// seule fois.
+pub struct Handoff<T>(Arc<Mutex<Option<T>>>);
 
-impl VaultHandoff {
-    fn new(vault: Vault) -> Self {
-        Self(Arc::new(Mutex::new(Some(vault))))
+pub type VaultHandoff = Handoff<Vault>;
+
+impl<T> Clone for Handoff<T> {
+    fn clone(&self) -> Self {
+        Self(Arc::clone(&self.0))
+    }
+}
+
+impl<T> Handoff<T> {
+    pub(crate) fn new(value: T) -> Self {
+        Self(Arc::new(Mutex::new(Some(value))))
     }
 
-    fn take(&self) -> Option<Vault> {
+    pub(crate) fn take(&self) -> Option<T> {
         self.0.lock().ok().and_then(|mut v| v.take())
     }
 }
 
-impl fmt::Debug for VaultHandoff {
+impl<T> fmt::Debug for Handoff<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("VaultHandoff(***)")
+        f.write_str("Handoff(***)")
     }
 }
 
@@ -180,7 +188,7 @@ pub enum VaultMessage {
 }
 
 /// Exécute une opération lente du coffre hors du fil de l'interface.
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     job: impl FnOnce() -> roselet_vault::Result<T> + Send + 'static,
 ) -> Result<T, String> {
     match tokio::task::spawn_blocking(job).await {
@@ -195,7 +203,7 @@ fn run_save(job: SaveJob) -> Task<Message> {
     })
 }
 
-fn master(value: &Zeroizing<String>) -> SecretString {
+pub(crate) fn master(value: &Zeroizing<String>) -> SecretString {
     SecretString::from(value.as_str().to_owned())
 }
 
@@ -391,6 +399,10 @@ impl App {
         self.remembered.clear();
         self.remembered_actions.clear();
         self.remembered_sudo.clear();
+        // Mots de passe saisis et fichier ouvert dans Réglages › Import et export.
+        if let Some(page) = &mut self.settings_page {
+            page.transfer = Default::default();
+        }
         // Une invite de secret d'action fermée par le verrouillage arrête sa chaîne.
         if let Some(Modal::Secret(SecretPrompt {
             kind: SecretKind::Action { tab, .. },
@@ -905,9 +917,9 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("absent.age");
         // Un coffre réel coûterait ~1 s : on vérifie seulement le masquage du Debug.
-        let empty = VaultHandoff(Arc::new(Mutex::new(None)));
+        let empty: VaultHandoff = Handoff(Arc::new(Mutex::new(None)));
         assert!(empty.take().is_none());
-        assert_eq!(format!("{empty:?}"), "VaultHandoff(***)");
+        assert_eq!(format!("{empty:?}"), "Handoff(***)");
         assert!(!Vault::exists(&path));
     }
 }

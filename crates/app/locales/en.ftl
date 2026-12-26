@@ -39,6 +39,7 @@ settings-subtitle = Changes apply immediately and are saved.
 settings-section-appearance = Appearance
 settings-section-terminal = Terminal
 settings-section-security = Security
+settings-section-transfer = Import and export
 settings-section-updates = Updates
 settings-language = Language
 settings-language-hint = Interface language. "System" follows your computer's language.
@@ -1057,3 +1058,59 @@ app-session-ended-title = Session ended
 local-ended = The local shell stopped.
 local-ended-code = The local shell stopped (code { $code }).
 local-restart = Restart
+
+## Settings › Import and export
+
+transfer-export-title = Export
+transfer-export-hint = One encrypted file with your hosts, folders, snippets, tunnels, trusted server keys and settings, to open on another machine. Your SSH key files and your plugins are not included.
+transfer-password = File password (at least { $min } characters)
+transfer-with-secrets = Include the keychain secrets
+transfer-secrets-warning = The file will hold all your passwords: whoever has the file and its password has everything. Type your master password again to confirm.
+transfer-secrets-closed = Keychain secrets are not included. To add them, open the keychain first.
+transfer-export = Export…
+transfer-exporting = Exporting…
+transfer-exported = Export saved: { $file }
+transfer-file-kind = Roselet export
+transfer-import-title = Import
+transfer-import-hint = Nothing is deleted, and nothing is written before you have seen what will change.
+transfer-choose = Choose a file…
+transfer-file-password = File password
+transfer-open = Open
+transfer-opening = Opening…
+transfer-unreadable = Cannot read { $file }: { $error }
+transfer-too-big = This file is larger than { $size } MB: it is not a Roselet export.
+transfer-wrong-password = Wrong file password.
+transfer-damaged = This file is not a Roselet export, or it is damaged: { $error }
+transfer-newer = This file comes from a newer version of Roselet: update the app.
+transfer-counts = { $added } to add · { $same } identical · { $different } different
+transfer-hosts = Hosts
+transfer-folders = Folder settings
+transfer-snippets = Snippets
+transfer-server-keys = Server keys
+transfer-secrets = Secrets
+transfer-conflict = When an item exists on both sides with different content
+transfer-keep-mine = Keep mine
+transfer-take-theirs = Take the file's
+transfer-with-settings = Import settings too (language, theme, font, highlighting…)
+transfer-open-keychain = The keychain is not open: the secrets in this file will not be imported. Open it, or import the same file again later.
+transfer-key-files =
+    { $count ->
+        [one] { $count } host or folder uses an SSH key file, which is not in the export: copy it yourself.
+       *[other] { $count } hosts or folders use an SSH key file, which is not in the export: copy them yourself.
+    }
+transfer-dropped-jumps = Jump host not imported (missing from the file, or a loop): { $names }
+transfer-own-file = Only import a file you exported yourself: it can contain server addresses and commands sent at logon.
+transfer-import = Import
+transfer-imported =
+    { $hosts ->
+        [0] Import finished: nothing new to add.
+        [one] Import finished: { $hosts } item added.
+       *[other] Import finished: { $hosts } items added.
+    }
+transfer-imported-secrets =
+    { $count ->
+        [one] { $count } secret stored in the keychain.
+       *[other] { $count } secrets stored in the keychain.
+    }
+transfer-backup = Copy of your previous list: { $file }
+transfer-backup-failed = Nothing was imported: copying your list failed ({ $error }).

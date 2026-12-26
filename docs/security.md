@@ -753,6 +753,29 @@ Tests: plugin (78) with recorded answers, `docker_link` for the followed POST (1
 - Limit: a tick inherited **before** this version cannot be told from a chosen one. Check the hosts
   ticked in the Docker plugin's card once.
 
+## Encrypted export and import (38) — 2026-12-26, to be reviewed
+
+- **File**: age format with a password (scrypt), the same library and settings as the keychain.
+  At least 10 characters, typed twice. Written atomically, 0600 on Unix. Nothing readable without
+  the password, not even the number of hosts.
+- **Keychain secrets** leave only if the switch is turned on AND the master password is typed
+  again: an app left open must not give away every secret. The entries are checked again after
+  the "save as" dialog, because the app may have locked meanwhile.
+- **Never exported**: SSH private keys (only the path of the key file is), master password,
+  plugins with their approvals and Docker ticks, log folder, local shell.
+- **Import**: 16 MB at most, preview before any write, copy of `hosts.toml` kept next to it
+  (`hosts.toml.<date>.bak`, no secret in it), nothing deleted. Items with small identifiers
+  (from before step 37) get new ones, so that a secret from the file never lands on another host.
+- **Trusted server keys**: added only for a host with no key here; a different key is never added
+  nor replaced, the connection asks as usual. Addresses that could write another line in
+  `known_hosts` are refused.
+- A damaged file is reported with a position, never with its content, which could be a secret.
+- Limits: the password protects the file for as long as it exists, so a weak one can be guessed
+  offline. A file made by someone else can bring addresses, logon commands and trusted keys: the
+  app says so before importing. With "Take the file's", a host whose address changes keeps its
+  saved password and its Docker ticks, as when it is edited by hand (its new server key still has
+  to be confirmed).
+
 ## Data copied from SSHRUST to Roselet (36b) — 2026-12-26, to be reviewed
 
 At the first start under the new name, the `sshrust` folders (hosts, encrypted vault,

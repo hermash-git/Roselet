@@ -779,6 +779,32 @@ Tests : plugin (78) avec des réponses enregistrées, `docker_link` pour le POST
 - Limite : une case héritée **avant** cette version ne se distingue pas d'une case choisie.
   Vérifiez une fois les hôtes cochés dans la carte du plugin Docker.
 
+## Export et import chiffrés (38) — 2026-12-26, à relire
+
+- **Fichier** : format age avec un mot de passe (scrypt), même bibliothèque et mêmes réglages que
+  le trousseau. 10 caractères au moins, saisis deux fois. Écriture atomique, 0600 sous Unix. Rien
+  n’est lisible sans le mot de passe, pas même le nombre d’hôtes.
+- **Secrets du trousseau** : ils ne partent que si l’interrupteur est allumé ET que le mot de passe
+  maître est retapé : une app laissée ouverte ne doit pas livrer tous les secrets. La saisie est
+  revérifiée après le dialogue « enregistrer sous », car l’app a pu se verrouiller entre-temps.
+- **Jamais exportés** : les clés SSH privées (seulement le chemin du fichier de clé), le mot de
+  passe maître, les plugins avec leurs autorisations et leurs cases Docker, le dossier des
+  journaux, le shell local.
+- **Import** : 16 Mo au plus, aperçu avant toute écriture, copie de `hosts.toml` gardée à côté
+  (`hosts.toml.<date>.bak`, sans aucun secret), rien n’est supprimé. Les éléments à petit
+  identifiant (d’avant l’étape 37) en reçoivent un nouveau : un secret du fichier n’arrive jamais
+  sur un autre hôte.
+- **Clés de serveur approuvées** : ajoutées seulement pour un hôte sans aucune clé ici ; une clé
+  différente n’est ni ajoutée ni remplacée, la connexion demande comme d’habitude. Une adresse qui
+  pourrait écrire une autre ligne dans `known_hosts` est refusée.
+- Un fichier abîmé est signalé par une position, jamais par son contenu, qui pourrait être un
+  secret.
+- Limites : le mot de passe protège le fichier aussi longtemps qu’il existe ; trop faible, il peut
+  être deviné hors ligne. Un fichier fait par quelqu’un d’autre peut apporter des adresses, des
+  commandes à la connexion et des clés approuvées : l’app le dit avant l’import. Avec « Prendre
+  ceux du fichier », un hôte dont l’adresse change garde son mot de passe enregistré et ses cases
+  Docker, comme quand on le modifie à la main (sa nouvelle clé de serveur reste à confirmer).
+
 ## Données copiées de SSHRUST vers Roselet (36b) — 2026-12-26, à relire
 
 Au premier lancement sous le nouveau nom, les dossiers `sshrust` (hôtes, coffre chiffré,

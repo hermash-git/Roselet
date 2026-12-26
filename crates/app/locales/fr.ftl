@@ -39,6 +39,7 @@ settings-subtitle = Les changements s'appliquent immédiatement et sont enregist
 settings-section-appearance = Apparence
 settings-section-terminal = Terminal
 settings-section-security = Sécurité
+settings-section-transfer = Import et export
 settings-section-updates = Mises à jour
 settings-language = Langue
 settings-language-hint = Langue de l'interface. « Système » suit la langue de votre ordinateur.
@@ -1076,3 +1077,59 @@ app-session-ended-title = Session terminée
 local-ended = Le shell local s’est arrêté.
 local-ended-code = Le shell local s’est arrêté (code { $code }).
 local-restart = Relancer
+
+## Réglages › Import et export
+
+transfer-export-title = Exporter
+transfer-export-hint = Un fichier chiffré avec vos hôtes, dossiers, snippets, tunnels, clés de serveur approuvées et réglages, à ouvrir sur une autre machine. Vos fichiers de clé SSH et vos plugins n'en font pas partie.
+transfer-password = Mot de passe du fichier ({ $min } caractères minimum)
+transfer-with-secrets = Ajouter les secrets du trousseau
+transfer-secrets-warning = Le fichier contiendra tous vos mots de passe : qui a le fichier et son mot de passe a tout. Retapez votre mot de passe maître pour confirmer.
+transfer-secrets-closed = Les secrets du trousseau ne partent pas. Pour les ajouter, ouvrez d'abord le trousseau.
+transfer-export = Exporter…
+transfer-exporting = Export en cours…
+transfer-exported = Export enregistré : { $file }
+transfer-file-kind = Export Roselet
+transfer-import-title = Importer
+transfer-import-hint = Rien n'est supprimé, et rien n'est écrit avant que vous ayez vu ce qui va changer.
+transfer-choose = Choisir un fichier…
+transfer-file-password = Mot de passe du fichier
+transfer-open = Ouvrir
+transfer-opening = Ouverture…
+transfer-unreadable = Impossible de lire { $file } : { $error }
+transfer-too-big = Ce fichier dépasse { $size } Mo : ce n'est pas un export de Roselet.
+transfer-wrong-password = Mot de passe du fichier incorrect.
+transfer-damaged = Ce fichier n'est pas un export de Roselet, ou il est endommagé : { $error }
+transfer-newer = Ce fichier vient d'une version plus récente de Roselet : mettez l'application à jour.
+transfer-counts = { $added } à ajouter · { $same } identiques · { $different } différents
+transfer-hosts = Hôtes
+transfer-folders = Réglages de dossier
+transfer-snippets = Snippets
+transfer-server-keys = Clés de serveur
+transfer-secrets = Secrets
+transfer-conflict = Quand un élément existe des deux côtés avec un contenu différent
+transfer-keep-mine = Garder les miens
+transfer-take-theirs = Prendre ceux du fichier
+transfer-with-settings = Importer aussi les réglages (langue, thème, police, surlignage…)
+transfer-open-keychain = Le trousseau n'est pas ouvert : les secrets de ce fichier ne seront pas importés. Ouvrez-le, ou importez le même fichier une deuxième fois plus tard.
+transfer-key-files =
+    { $count ->
+        [one] { $count } hôte ou dossier utilise un fichier de clé SSH, qui n'est pas dans l'export : copiez-le vous-même.
+       *[other] { $count } hôtes ou dossiers utilisent un fichier de clé SSH, qui n'est pas dans l'export : copiez-les vous-même.
+    }
+transfer-dropped-jumps = Rebond non repris (absent du fichier, ou boucle) : { $names }
+transfer-own-file = N'importez qu'un fichier que vous avez exporté vous-même : il peut contenir des adresses de serveurs et des commandes envoyées à la connexion.
+transfer-import = Importer
+transfer-imported =
+    { $hosts ->
+        [0] Import terminé : rien de nouveau à ajouter.
+        [one] Import terminé : { $hosts } élément ajouté.
+       *[other] Import terminé : { $hosts } éléments ajoutés.
+    }
+transfer-imported-secrets =
+    { $count ->
+        [one] { $count } secret rangé dans le trousseau.
+       *[other] { $count } secrets rangés dans le trousseau.
+    }
+transfer-backup = Copie de votre liste d'avant : { $file }
+transfer-backup-failed = Rien n'a été importé : la copie de votre liste a échoué ({ $error }).
