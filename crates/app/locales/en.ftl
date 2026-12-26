@@ -1107,6 +1107,11 @@ transfer-imported =
         [one] Import finished: { $hosts } item added.
        *[other] Import finished: { $hosts } items added.
     }
+transfer-replaced =
+    { $count ->
+        [one] { $count } item replaced by the file's.
+       *[other] { $count } items replaced by the file's.
+    }
 transfer-imported-secrets =
     { $count ->
         [one] { $count } secret stored in the keychain.

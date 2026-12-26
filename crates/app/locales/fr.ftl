@@ -1126,6 +1126,11 @@ transfer-imported =
         [one] Import terminé : { $hosts } élément ajouté.
        *[other] Import terminé : { $hosts } éléments ajoutés.
     }
+transfer-replaced =
+    { $count ->
+        [one] { $count } élément remplacé par celui du fichier.
+       *[other] { $count } éléments remplacés par ceux du fichier.
+    }
 transfer-imported-secrets =
     { $count ->
         [one] { $count } secret rangé dans le trousseau.

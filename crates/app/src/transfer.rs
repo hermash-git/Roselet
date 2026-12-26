@@ -553,10 +553,23 @@ impl App {
                 return Task::none();
             }
         };
+        // Avant les messages : ils sont écrits dans la langue importée.
+        let mut tasks = Vec::new();
+        if settings {
+            tasks.push(self.apply_settings(bundle.settings));
+        } else {
+            self.refresh_highlights();
+        }
+        self.resize_tabs();
         let mut lines = vec![t!(
             "transfer-imported",
             hosts = report.hosts.added + report.folders.added + report.snippets.added
         )];
+        let replaced =
+            report.hosts.different + report.folders.different + report.snippets.different;
+        if conflict == Conflict::TakeTheirs && replaced > 0 {
+            lines.push(t!("transfer-replaced", count = replaced));
+        }
         if let Some(backup) = backup {
             lines.push(t!("transfer-backup", file = backup.display().to_string()));
         }
@@ -566,7 +579,6 @@ impl App {
             failed = true;
             lines.push(errors::core(&e));
         }
-        let mut tasks = Vec::new();
         match self.import_secrets(bundle.host_secrets, bundle.action_secrets, &report) {
             Ok(0) => {}
             Ok(count) => {
@@ -578,12 +590,6 @@ impl App {
                 lines.push(error);
             }
         }
-        if settings {
-            tasks.push(self.apply_settings(bundle.settings));
-        } else {
-            self.refresh_highlights();
-        }
-        self.resize_tabs();
         if let Some(page) = self.transfer_page() {
             page.import_message = Some((lines.join("\n"), failed));
         }
@@ -1084,6 +1090,30 @@ mod tests {
         open_in(&mut app, bundle);
         send(&mut app, TransferMsg::Apply);
         assert_eq!(secret(&app, "web").as_deref(), Some("secret-web"));
+    }
+
+    #[test]
+    fn taking_the_file_replaces_a_changed_host_and_says_so() {
+        let id = 1 << 40;
+        let source = machine(vec![host(id, "web", "10.0.0.2")], &[(id, "nouveau")]);
+        let mut app = machine(vec![host(id, "web", "10.0.0.1")], &[(id, "ancien")]);
+        let bundle = source.bundle(true).unwrap();
+        open_in(&mut app, bundle);
+        send(&mut app, TransferMsg::Resolve(Conflict::TakeTheirs));
+        send(&mut app, TransferMsg::Apply);
+        let store = app.store.as_ref().unwrap();
+        assert_eq!(store.hosts()[0].address, "10.0.0.2");
+        assert_eq!(secret(&app, "web").as_deref(), Some("nouveau"));
+        let (message, failed) = page(&app).import_message.clone().unwrap();
+        assert!(!failed && message.contains(&t!("transfer-replaced", count = 1)));
+
+        // « Garder les miens » : ni l'hôte ni son secret ne changent.
+        let mut app = machine(vec![host(id, "web", "10.0.0.1")], &[(id, "ancien")]);
+        let bundle = source.bundle(true).unwrap();
+        open_in(&mut app, bundle);
+        send(&mut app, TransferMsg::Apply);
+        assert_eq!(app.store.as_ref().unwrap().hosts()[0].address, "10.0.0.1");
+        assert_eq!(secret(&app, "web").as_deref(), Some("ancien"));
     }
 
     #[test]
