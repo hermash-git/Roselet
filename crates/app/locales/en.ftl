@@ -943,6 +943,7 @@ err-manifest-syntax = unreadable plugin.toml: { $error }
 err-manifest-id = invalid id “{ $id }” (3 to 40 characters: a-z, 0-9, -)
 err-manifest-version = invalid version “{ $version }” (expected x.y.z)
 err-plugin-api = written for plugin API { $found }, this SSHRUST understands { $supported }
+err-plugin-newer-api = this plugin needs a newer SSHRUST (plugin API { $api })
 err-manifest-name = invalid name “{ $name }” (1 to 32 characters)
 err-manifest-reserved = “{ $name }” is a name reserved for SSHRUST
 err-manifest-sections = too many sections ({ $count }, 2 at most)

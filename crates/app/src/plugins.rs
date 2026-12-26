@@ -1332,6 +1332,45 @@ pub(crate) mod tests {
         )
     }
 
+    /// Plugin et accord d'une version suivante de l'app : l'autre plugin tourne toujours.
+    #[test]
+    fn a_plugin_for_a_newer_app_does_not_stop_the_others() {
+        let root = temp_dir();
+        let mut state = install(&root, "\"storage\"");
+        let found = state.entries[0].found.clone();
+        let approvals = state.approvals.as_mut().unwrap();
+        approvals.approve(&found, &[Permission::Storage]).unwrap();
+        let file = root.join("plugins.toml");
+        let mut text = std::fs::read_to_string(&file).unwrap();
+        text.push_str(
+            "\n[plugin.docker]\nsha256 = \"dd\"\nasked = [\"docker\", \"docker.future\"]\n\
+             granted = [\"docker\", \"docker.future\"]\nenabled = true\n",
+        );
+        std::fs::write(&file, text).unwrap();
+        let docker = root.join("plugins").join("docker");
+        std::fs::create_dir_all(&docker).unwrap();
+        std::fs::write(
+            docker.join(MANIFEST_FILE),
+            "id = \"docker\"\nname = \"Docker\"\nversion = \"9.0.0\"\napi = \"0.99\"\n\
+             permissions = [\"docker\", \"docker.future\"]\n",
+        )
+        .unwrap();
+        state.rescan();
+        assert!(state.approvals.is_ok());
+        assert_eq!(state.entries.len(), 1);
+        assert_eq!(
+            state.entries[0].status,
+            Status::Ready(vec![Permission::Storage])
+        );
+        assert_eq!(state.rejected.len(), 1);
+        assert_eq!(state.rejected[0].0, "docker");
+        assert!(
+            state.rejected[0].1.contains("plus récente"),
+            "{}",
+            state.rejected[0].1
+        );
+    }
+
     #[test]
     fn a_new_plugin_shows_no_section_until_it_is_approved() {
         let root = temp_dir();

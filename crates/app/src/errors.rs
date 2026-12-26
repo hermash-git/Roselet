@@ -345,6 +345,7 @@ pub fn manifest(error: &sshrust_plugin::ManifestError) -> String {
             found = found.as_str(),
             supported = supported.as_str()
         ),
+        E::NewerApi(api) => t!("err-plugin-newer-api", api = api.as_str()),
         E::Name(name) => t!("err-manifest-name", name = name.as_str()),
         E::Reserved(name) => t!("err-manifest-reserved", name = name.as_str()),
         E::TooManySections(n) => t!("err-manifest-sections", count = *n),

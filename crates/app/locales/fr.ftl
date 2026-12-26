@@ -962,6 +962,7 @@ err-manifest-syntax = plugin.toml illisible : { $error }
 err-manifest-id = identifiant « { $id } » invalide (3 à 40 caractères : a-z, 0-9, -)
 err-manifest-version = version « { $version } » invalide (attendu : x.y.z)
 err-plugin-api = écrit pour l’API de plugins { $found }, cette version de SSHRUST comprend la { $supported }
+err-plugin-newer-api = ce plugin demande une version plus récente de SSHRUST (API de plugins { $api })
 err-manifest-name = nom « { $name } » invalide (1 à 32 caractères)
 err-manifest-reserved = « { $name } » est un nom réservé à SSHRUST
 err-manifest-sections = trop de sections ({ $count }, 2 au plus)
