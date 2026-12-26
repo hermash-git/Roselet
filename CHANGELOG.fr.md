@@ -8,14 +8,18 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ### Ajouté
 
-- **SSHRUST devient Roselet** (en cours) : nouveau logo, une invite dont le curseur est un roselet, lisible sans distinguer ses teintes. Au premier lancement, les hôtes, le trousseau, les clés d’hôte approuvées, les réglages et les plugins sont copiés du dossier `sshrust` vers `roselet` ; l’ancien dossier n’est pas modifié.
+- **SSHRUST devient Roselet** : nouveau nom partout, nouveau logo, une invite dont le curseur est un roselet, lisible sans distinguer ses teintes. Au premier lancement, les hôtes, le trousseau, les clés d’hôte approuvées, les réglages et les plugins sont copiés du dossier `sshrust` vers `roselet` ; l’ancien dossier n’est pas modifié.
+- **Installer Roselet remplace SSHRUST** sous Windows (l’installateur retire l’ancien programme, jamais ses données) et Debian / Ubuntu (le paquet remplace `sshrust`). Une AppImage est mise à jour sur place et garde son nom de fichier. Sous macOS, supprimez vous-même l’ancien SSHRUST du dossier Applications.
+- `roselet.exe` a maintenant une icône.
 - **Plugin Docker : nouvelle liste des conteneurs** (plugin 0.3.0) : conteneurs regroupés par projet compose, recherche, filtres avec leurs nombres (Tous, En marche, Arrêtés, Problèmes), santé, courbe du processeur et jauge de mémoire en direct, Shell / Journal / Redémarrer / Arrêter / Démarrer / Supprimer sur chaque ligne, et les mêmes actions sur plusieurs conteneurs cochés après confirmation.
-- **API des plugins 0.5** (0.1 à 0.4 toujours acceptées) : tableaux à cellules riches et cases à cocher, onglets, champ de recherche, boutons à icône, pastilles d’état, jauges, courbes, encadrés, 28 icônes dessinées par SSHRUST, et une minuterie qui ne tourne que quand le plugin est affiché.
-- **Fichiers compose pour les plugins** (API 0.5) : permission `docker.files` pour lire et modifier seulement les fichiers compose et le `.env` des stacks que Docker donne ; c’est SSHRUST qui le fait, sans jamais écraser un fichier changé sur le serveur, en retrouvant le vrai fichier d’une stack créée par un outil en conteneur (Dockhand, Portainer…), et par le sudo de Docker au besoin. Un éditeur de texte (numéros de ligne, couleurs YAML et `.env`, annulation), deux parties côte à côte, vérification compose d’un texte non enregistré, options de déploiement et sortie en direct.
+- **API des plugins 0.5** (0.1 à 0.4 toujours acceptées) : tableaux à cellules riches et cases à cocher, onglets, champ de recherche, boutons à icône, pastilles d’état, jauges, courbes, encadrés, 28 icônes dessinées par Roselet, et une minuterie qui ne tourne que quand le plugin est affiché.
+- **Fichiers compose pour les plugins** (API 0.5) : permission `docker.files` pour lire et modifier seulement les fichiers compose et le `.env` des stacks que Docker donne ; c’est Roselet qui le fait, sans jamais écraser un fichier changé sur le serveur, en retrouvant le vrai fichier d’une stack créée par un outil en conteneur (Dockhand, Portainer…), et par le sudo de Docker au besoin. Un éditeur de texte (numéros de ligne, couleurs YAML et `.env`, annulation), deux parties côte à côte, vérification compose d’un texte non enregistré, options de déploiement et sortie en direct.
 - **POST suivi pour les plugins** (API 0.5) : `docker_stream` peut aussi envoyer un POST ; une image de n’importe quelle taille se télécharge avec son avancement, et s’annule.
 
 ### Modifié
 
+- Les nouveaux journaux de session vont dans `Documents/Roselet/logs`, sauf si vous avez choisi un dossier ; ceux qui sont déjà dans `Documents/SSHRUST/logs` y restent.
+- La commande s’appelle `roselet`, et les variables d’essai commencent par `ROSELET_` (les `SSHRUST_` sont encore lues).
 - Un plugin fait pour une version plus récente de l’app ne bloque plus les autres : la page Plugins dit qu’il demande une version plus récente, et son autorisation est gardée.
 - Les plugins exportent `roselet_api`, `roselet_alloc` et `roselet_handle` ; les anciens noms `sshrust_*` restent acceptés, donc les plugins déjà publiés continuent de marcher. Un plugin construit avec le nouveau SDK ne se charge pas dans la 0.4.1.
 - Le plugin Docker vit désormais seulement dans [son propre dépôt](https://github.com/hermash-git/sshrust-docker) ; la copie dans `plugins/docker` est retirée.
@@ -147,7 +151,7 @@ Première version publique : client SSH desktop 100 % Rust (iced, alacritty_term
 - L'installeur macOS et l'agent SSH sous Windows n'ont pas encore été essayés sur une vraie machine (le code est compilé et testé par la CI sur les trois systèmes).
 - Hors v1 : tunnels, snippets, bastion en chaîne, palette de commandes, souris dans vim/tmux, recherche dans le terminal.
 
-[0.3.0]: https://github.com/hermash-git/SSHrust/releases/tag/v0.3.0
-[0.2.1]: https://github.com/hermash-git/SSHrust/releases/tag/v0.2.1
-[0.2.0]: https://github.com/hermash-git/SSHrust/releases/tag/v0.2.0
-[0.1.0]: https://github.com/hermash-git/SSHrust/releases/tag/v0.1.0
+[0.3.0]: https://github.com/hermash-git/Roselet/releases/tag/v0.3.0
+[0.2.1]: https://github.com/hermash-git/Roselet/releases/tag/v0.2.1
+[0.2.0]: https://github.com/hermash-git/Roselet/releases/tag/v0.2.0
+[0.1.0]: https://github.com/hermash-git/Roselet/releases/tag/v0.1.0

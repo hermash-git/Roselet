@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use roselet_plugin_api::Permission;
 use serde::{Deserialize, Serialize};
-use sshrust_plugin_api::Permission;
 
 use crate::Found;
 
@@ -28,7 +28,7 @@ pub struct Approval {
     pub docker_hosts: Vec<u64>,
 }
 
-/// Ce que SSHRUST peut faire d'un plugin trouvé.
+/// Ce que Roselet peut faire d'un plugin trouvé.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Status {
     /// Jamais accordé : à demander.

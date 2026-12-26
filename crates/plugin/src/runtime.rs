@@ -1,7 +1,7 @@
 //! Exécution d'un plugin dans `wasmi` : module sans import, limites de mémoire et de calcul,
 //! un événement JSON en entrée, une réponse JSON vérifiée en sortie.
 
-use sshrust_plugin_api::{API_NUMBER, Event, Response};
+use roselet_plugin_api::{API_NUMBER, Event, Response};
 use wasmi::{
     Config, Engine, Instance, Linker, Memory, Module, Store, StoreLimits, StoreLimitsBuilder,
     TrapCode, TypedFunc,
@@ -38,7 +38,7 @@ pub enum LoadError {
     Imports(String),
     #[error("missing or wrong export: {0}")]
     Export(&'static str),
-    #[error("the module speaks plugin API {found}, this SSHRUST speaks {supported}")]
+    #[error("the module speaks plugin API {found}, this Roselet speaks {supported}")]
     Api { found: i32, supported: i32 },
     #[error("the module could not start: {0}")]
     Start(String),

@@ -2,7 +2,7 @@
 //! numéros de ligne, coloration YAML et `.env`, retour à la ligne indenté et annulation.
 //!
 //! `text_editor` ne dit pas où il a défilé, donc rien ne peut s'aligner sur lui : il prend ici
-//! toute la hauteur du texte, à côté des numéros, dans un `scrollable` que SSHRUST fait suivre
+//! toute la hauteur du texte, à côté des numéros, dans un `scrollable` que Roselet fait suivre
 //! au curseur ([`Reveal`]).
 
 use std::collections::HashMap;
@@ -19,8 +19,8 @@ use iced::widget::text_editor::{
 };
 use iced::widget::{Id, column, container, responsive, row, scrollable, text};
 use iced::{Background, Border, Color, Element, Font, Length, Rectangle, Task, Vector};
-use sshrust_core::stack_file::MAX_STACK_FILE;
-use sshrust_plugin::api::{EditorMark, Language, View};
+use roselet_core::stack_file::MAX_STACK_FILE;
+use roselet_plugin::api::{EditorMark, Language, View};
 
 use crate::app::Message;
 use crate::plugins::PluginMsg;
@@ -58,7 +58,7 @@ struct Snapshot {
     at: Position,
 }
 
-/// Éditeur affiché, gardé par SSHRUST.
+/// Éditeur affiché, gardé par Roselet.
 pub struct Editor {
     pub content: Content,
     revision: u32,
@@ -290,7 +290,7 @@ impl Editors {
     }
 
     /// Curseur placé par le plugin : le montre, et y met la saisie si `focus`. L'appelant ne
-    /// donne `focus` que si aucune fenêtre de SSHRUST n'est ouverte : un plugin ne doit pas
+    /// donne `focus` que si aucune fenêtre de Roselet n'est ouverte : un plugin ne doit pas
     /// pouvoir détourner vers son éditeur un mot de passe en train d'être tapé.
     pub fn place(&self, index: usize, id: &str, focus: bool) -> Task<Message> {
         let reveal = self.reveal(index, id);

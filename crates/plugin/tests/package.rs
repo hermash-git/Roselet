@@ -3,14 +3,14 @@
 
 use std::path::PathBuf;
 
-use sshrust_plugin::package::{
+use roselet_plugin::package::{
     self, Downloaded, Expect, PackageError, Release, Repo, has_previous, key_id, parse_release,
 };
-use sshrust_plugin::test_sign::TestKey;
-use sshrust_plugin::{discovery, scan};
+use roselet_plugin::test_sign::TestKey;
+use roselet_plugin::{discovery, scan};
 
 fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sshrust-package-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("roselet-package-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -84,7 +84,7 @@ fn repositories_are_read_like_github_names_them() {
 
 #[test]
 fn key_ids_match_minisign() {
-    // Clé des mises à jour de SSHRUST : minisign affiche A1801DA882CBF805.
+    // Clé des mises à jour de Roselet : minisign affiche A1801DA882CBF805.
     assert_eq!(
         key_id("RWQF+MuCqB2AoepLchzZDtvgPotdVU23j16blG9DBiaMIAQRRyZCW+a+").as_deref(),
         Some("A1801DA882CBF805")
@@ -267,12 +267,12 @@ fn install_keeps_the_previous_version_and_rolls_back() {
     assert!(package::uninstall(&plugins, "../etc").is_err());
 }
 
-const LIST: &str = "serial = 3\n\n[[plugin]]\nid = \"hello\"\nrepo = \"SSHRUST/hello\"\n\n\
+const LIST: &str = "serial = 3\n\n[[plugin]]\nid = \"hello\"\nrepo = \"Roselet/hello\"\n\n\
                     [[revoked]]\nid = \"hello\"\nversion = \"1.0.1\"\n";
 
 #[test]
 fn the_official_list_is_signed_named_and_never_goes_back() {
-    use sshrust_plugin::official::{Listing, OFFICIAL_FILE, OfficialError, OfficialList};
+    use roselet_plugin::official::{Listing, OFFICIAL_FILE, OfficialError, OfficialList};
     let plugins = TestKey::new(9);
     let other = TestKey::new(10);
     let list = OfficialList::verify(
@@ -285,7 +285,7 @@ fn the_official_list_is_signed_named_and_never_goes_back() {
 
     // Dépôt listé (casse ignorée, comme GitHub), identifiant réservé, communautaire.
     assert_eq!(
-        list.listing("hello", &Repo::parse("sshrust/Hello").unwrap()),
+        list.listing("hello", &Repo::parse("roselet/Hello").unwrap()),
         Listing::Official
     );
     assert_eq!(list.listing("hello", &repo()), Listing::Reserved);
@@ -325,7 +325,7 @@ fn the_official_list_is_signed_named_and_never_goes_back() {
     assert!(old.not_older_than(None).is_ok());
 
     // Entrée invalide.
-    let bad = LIST.replace("SSHRUST/hello", "pas un dépôt");
+    let bad = LIST.replace("Roselet/hello", "pas un dépôt");
     assert!(matches!(
         OfficialList::verify(&bad, &plugins.sign(bad.as_bytes(), OFFICIAL_FILE), &key),
         Err(OfficialError::Entry(_))
@@ -363,7 +363,7 @@ fn an_official_release_must_be_signed_by_the_plugins_key() {
 
 #[test]
 fn the_catalog_is_signed_apart_and_drops_bad_entries() {
-    use sshrust_plugin::official::{CATALOG_FILE, Catalog, OFFICIAL_FILE, OfficialList};
+    use roselet_plugin::official::{CATALOG_FILE, Catalog, OFFICIAL_FILE, OfficialList};
     let plugins = TestKey::new(9);
     let key = plugins.public();
     let text = r#"

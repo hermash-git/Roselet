@@ -1,13 +1,13 @@
-//! A minimal SSHRUST plugin: a counter kept between launches (permission `storage`).
+//! A minimal Roselet plugin: a counter kept between launches (permission `storage`).
 //!
-//! SSHRUST sends events, the plugin answers with the page to draw and its requests.
-//! See https://github.com/hermash-git/SSHrust/blob/main/docs/plugins.md
+//! Roselet sends events, the plugin answers with the page to draw and its requests.
+//! See https://github.com/hermash-git/Roselet/blob/main/docs/plugins.md
 
-use sshrust_plugin_sdk::Plugin;
-use sshrust_plugin_sdk::api::{
+use roselet_plugin_sdk::Plugin;
+use roselet_plugin_sdk::api::{
     ButtonStyle, Event, Permission, Request, Response, TextStyle, UiEvent, View,
 };
-use sshrust_plugin_sdk::view::{button, card, column, row, text, title};
+use roselet_plugin_sdk::view::{button, card, column, row, text, title};
 
 #[derive(Default)]
 pub struct MyPlugin {
@@ -75,7 +75,7 @@ impl Plugin for MyPlugin {
     }
 }
 
-sshrust_plugin_sdk::plugin!(MyPlugin);
+roselet_plugin_sdk::plugin!(MyPlugin);
 
 #[cfg(test)]
 mod tests {

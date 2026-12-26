@@ -1,12 +1,12 @@
-//! Protocole des plugins SSHRUST, version 0.5 (INSTABLE : peut changer jusqu'à la 1.0). Un
+//! Protocole des plugins Roselet, version 0.5 (INSTABLE : peut changer jusqu'à la 1.0). Un
 //! plugin écrit pour une version plus ancienne est toujours accepté (la 0.2 ajoute Docker, la
 //! 0.3 `docker compose` et « Shell dans le conteneur », la 0.4 Tailscale, la 0.5 des éléments
 //! de page plus riches — icônes, grille, jauges, courbes, onglets, éditeur —, une minuterie et
 //! les fichiers des stacks compose).
 //!
 //! Un plugin est un module WebAssembly SANS aucun import : il ne peut rien faire seul. C'est
-//! une machine à messages : SSHRUST lui envoie un [`Event`], il répond par une [`Response`]
-//! (la page à afficher, décrite par une [`View`], et des [`Request`] que SSHRUST vérifie
+//! une machine à messages : Roselet lui envoie un [`Event`], il répond par une [`Response`]
+//! (la page à afficher, décrite par une [`View`], et des [`Request`] que Roselet vérifie
 //! contre les permissions accordées puis exécute lui-même). Les messages sont en JSON.
 //!
 //! # Exports attendus du module
@@ -45,16 +45,16 @@ pub enum Permission {
     #[serde(rename = "docker")]
     Docker,
     /// Lire et modifier les fichiers des stacks compose (API 0.5), sur les hôtes où Docker est
-    /// permis seulement : SSHRUST n'accepte que les fichiers compose que `docker compose ls`
+    /// permis seulement : Roselet n'accepte que les fichiers compose que `docker compose ls`
     /// donne pour la stack, et le `.env` de leur dossier.
     #[serde(rename = "docker.files")]
     DockerFiles,
-    /// Lire l'état de Tailscale sur CETTE machine (API 0.4) : SSHRUST lance lui-même
+    /// Lire l'état de Tailscale sur CETTE machine (API 0.4) : Roselet lance lui-même
     /// `tailscale status --json` et ne donne que des champs filtrés (ni clé ni adresse de
     /// connexion).
     #[serde(rename = "tailscale.read")]
     TailscaleRead,
-    /// Proposer des hôtes à ajouter (API 0.4) : SSHRUST demande confirmation à chaque fois,
+    /// Proposer des hôtes à ajouter (API 0.4) : Roselet demande confirmation à chaque fois,
     /// les range dans le dossier du plugin, ne supprime ni ne modifie jamais un hôte.
     #[serde(rename = "hosts.propose")]
     HostsPropose,
@@ -83,7 +83,7 @@ impl Permission {
     }
 }
 
-/// Message de SSHRUST vers le plugin. De nouveaux événements arrivent avec l’API
+/// Message de Roselet vers le plugin. De nouveaux événements arrivent avec l’API
 /// (`non_exhaustive`) : un plugin garde une branche `_` pour ceux qu’il ignore.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -182,7 +182,7 @@ pub enum Event {
 }
 
 /// Emplacement réel d'un fichier de stack (API 0.5). Un outil qui tourne dans un conteneur
-/// donne à Docker des chemins de CE conteneur : SSHRUST les traduit par ses montages.
+/// donne à Docker des chemins de CE conteneur : Roselet les traduit par ses montages.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StackPlace {
     /// Chemin sur le serveur.
@@ -240,7 +240,7 @@ pub struct HostInfo {
     pub protocol: String,
 }
 
-/// État du tailnet vu par la machine locale (champs filtrés par SSHRUST).
+/// État du tailnet vu par la machine locale (champs filtrés par Roselet).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Tailnet {
     /// `Running`, `Stopped`, `NeedsLogin`… tel que donné par Tailscale.
@@ -293,7 +293,7 @@ fn ssh_port() -> u16 {
     22
 }
 
-/// Pastille affichée par SSHRUST à côté des sections du plugin (API 0.4).
+/// Pastille affichée par Roselet à côté des sections du plugin (API 0.4).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Badge {
     /// Texte court (24 caractères au plus) ; vide = pastille retirée.
@@ -315,7 +315,7 @@ pub struct Response {
     pub badge: Option<Badge>,
 }
 
-/// Demande à SSHRUST, exécutée seulement si la permission est accordée.
+/// Demande à Roselet, exécutée seulement si la permission est accordée.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Request {
@@ -349,7 +349,7 @@ pub enum Request {
     },
     /// Arrête un flux ; [`Event::DockerEnd`] suit.
     DockerCancel { id: String },
-    /// `docker compose` (API 0.3), liste fermée d'actions : SSHRUST vérifie le projet
+    /// `docker compose` (API 0.3), liste fermée d'actions : Roselet vérifie le projet
     /// (`[a-z0-9][a-z0-9_-]*`) et les fichiers (chemins absolus, 8 au plus), protège chaque
     /// argument et lance la commande (avec `sudo` si l'hôte en a besoin). `ls` ne prend ni
     /// projet ni fichier. Réponse [`Event::DockerOutput`] ou [`Event::DockerEnd`] en erreur.
@@ -394,13 +394,13 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         version: Option<String>,
     },
-    /// Demande à SSHRUST d'ouvrir un onglet terminal dans le conteneur (API 0.3) : SSHRUST
+    /// Demande à Roselet d'ouvrir un onglet terminal dans le conteneur (API 0.3) : Roselet
     /// demande d'abord confirmation à l'utilisateur ; aucune réponse au plugin.
     DockerShell { host: u64, container: String },
     /// État Tailscale de la machine locale ([`Permission::TailscaleRead`], API 0.4) :
     /// réponse [`Event::TailscaleStatus`].
     TailscaleStatus { id: String },
-    /// Hôtes à ajouter ([`Permission::HostsPropose`], API 0.4) : SSHRUST demande
+    /// Hôtes à ajouter ([`Permission::HostsPropose`], API 0.4) : Roselet demande
     /// confirmation ; réponse [`Event::HostsAdded`].
     ProposeHosts { hosts: Vec<ProposedHost> },
     /// Minuterie (API 0.5, sans permission) : [`Event::Timer`] une seule fois dans
@@ -499,7 +499,7 @@ impl Request {
     }
 }
 
-/// Style d'un texte, pris dans le thème de SSHRUST (le plugin ne choisit aucune couleur).
+/// Style d'un texte, pris dans le thème de Roselet (le plugin ne choisit aucune couleur).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TextStyle {
@@ -546,7 +546,7 @@ pub enum Tone {
     Accent,
 }
 
-/// Icône dessinée par SSHRUST dans la couleur du thème (API 0.5) : liste fermée, un plugin ne
+/// Icône dessinée par Roselet dans la couleur du thème (API 0.5) : liste fermée, un plugin ne
 /// fournit aucune image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -677,8 +677,8 @@ fn yes() -> bool {
     true
 }
 
-/// Page d'un plugin, dessinée par SSHRUST. Pas de champ secret en 0.1 : une page de plugin
-/// ne peut pas imiter une invite de mot de passe de SSHRUST.
+/// Page d'un plugin, dessinée par Roselet. Pas de champ secret en 0.1 : une page de plugin
+/// ne peut pas imiter une invite de mot de passe de Roselet.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum View {
@@ -816,7 +816,7 @@ pub enum View {
         main: Vec<View>,
         side: Vec<View>,
     },
-    /// Éditeur de texte avec numéros de ligne (API 0.5). SSHRUST garde le texte tapé et envoie
+    /// Éditeur de texte avec numéros de ligne (API 0.5). Roselet garde le texte tapé et envoie
     /// [`UiEvent::Input`] avec le texte entier à chaque modification, [`UiEvent::Submit`] à
     /// Ctrl+S. `value` n'est repris QUE quand `revision` change : chargement, correction
     /// faite par le plugin ; le curseur va alors à `line` (à partir de 1) si elle est donnée.
@@ -862,7 +862,7 @@ impl View {
         }
     }
 
-    /// Nombre d'éléments et profondeur (limites vérifiées par SSHRUST).
+    /// Nombre d'éléments et profondeur (limites vérifiées par Roselet).
     pub fn size(&self) -> (usize, usize) {
         let own = match self {
             Self::Grid { rows, columns, .. } => 1 + rows.len() + columns.len(),

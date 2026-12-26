@@ -4,8 +4,8 @@ mod common;
 
 use std::time::Instant;
 
-use sshrust_plugin::api::{API, Event, Permission, View};
-use sshrust_plugin::{LoadError, Plugin, RunError};
+use roselet_plugin::api::{API, Event, Permission, View};
+use roselet_plugin::{LoadError, Plugin, RunError};
 
 fn init() -> Event {
     Event::Init {
@@ -224,7 +224,7 @@ fn a_trap_is_reported_as_a_crash() {
 }
 
 #[test]
-fn endless_recursion_is_a_crash_of_the_plugin_not_of_sshrust() {
+fn endless_recursion_is_a_crash_of_the_plugin_not_of_roselet() {
     let wasm = common::module(
         r#"(func $down (call $down))
            (func (export "roselet_handle") (param i32 i32) (result i64)

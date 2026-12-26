@@ -1,12 +1,12 @@
 //! Dessin de la page décrite par un plugin ([`View`]) avec les composants et le thème de
-//! SSHRUST : le plugin ne choisit ni couleur, ni police, ni image.
+//! Roselet : le plugin ne choisit ni couleur, ni police, ni image.
 
 use iced::widget::{
     Space, button, checkbox, column, container, pick_list, row, scrollable, text, text_input,
     tooltip,
 };
 use iced::{Alignment, Background, Border, Color, Element, Length};
-use sshrust_plugin::api::{ButtonStyle, GridColumn, GridRow, Icon, TextStyle, Tone, UiEvent, View};
+use roselet_plugin::api::{ButtonStyle, GridColumn, GridRow, Icon, TextStyle, Tone, UiEvent, View};
 
 use crate::app::Message;
 use crate::plugins::{PluginMsg, Run};
@@ -18,7 +18,7 @@ const SEARCH_WIDTH: f32 = 260.0;
 /// En dessous, les deux colonnes de [`View::Split`] passent l'une sous l'autre.
 const SPLIT_WIDTH: f32 = 780.0;
 
-/// Dessine la page décrite par le plugin avec les composants et le thème de SSHRUST.
+/// Dessine la page décrite par le plugin avec les composants et le thème de Roselet.
 pub(crate) fn render<'a>(
     t: &Theme,
     index: usize,

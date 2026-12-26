@@ -2,10 +2,10 @@
 
 use iced::widget::{Space, button, column, container, pick_list, row, scrollable, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Task};
-use sshrust_core::Zeroizing;
-use sshrust_terminal::CellMetrics;
-use sshrust_vault::check_master;
-use sshrust_vault::secrecy::SecretString;
+use roselet_core::Zeroizing;
+use roselet_terminal::CellMetrics;
+use roselet_vault::check_master;
+use roselet_vault::secrecy::SecretString;
 
 use crate::app::{App, Message, Page};
 use crate::highlights::{self, Preset, RuleDraft, RuleEdit};
@@ -643,7 +643,7 @@ impl App {
                 self.label(t!("settings-local-shell")),
                 ui::text_field(
                     t,
-                    &sshrust_core::local_shell::default_shell(),
+                    &roselet_core::local_shell::default_shell(),
                     &self.settings.local_shell,
                     false,
                     |v| Message::Settings(SettingsMsg::LocalShell(v))

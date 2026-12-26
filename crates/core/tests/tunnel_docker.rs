@@ -1,12 +1,12 @@
 //! Tunnels -L et -R de bout en bout contre le conteneur Docker (redirections autorisées par
 //! `docker/cont-init/50-tunnels`).
 //!
-//! `SSHRUST_TEST_FP=SHA256:… cargo test -p sshrust-core --test tunnel_docker -- --ignored`
+//! `ROSELET_TEST_FP=SHA256:… cargo test -p roselet-core --test tunnel_docker -- --ignored`
 
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use sshrust_core::{
+use roselet_core::{
     Auth, Error, HostKeyPolicy, Session, ShellEvent, Target, TunnelKind, TunnelSpec, Zeroizing,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -19,10 +19,10 @@ fn target() -> Target {
         port: 2222,
         user: "test".into(),
         host_key: HostKeyPolicy::Fingerprint(
-            std::env::var("SSHRUST_TEST_FP")
+            std::env::var("ROSELET_TEST_FP")
                 .ok()
                 .filter(|fp| !fp.is_empty())
-                .expect("SSHRUST_TEST_FP absente ou vide (voir docker/README.md)"),
+                .expect("ROSELET_TEST_FP absente ou vide (voir docker/README.md)"),
         ),
     }
 }

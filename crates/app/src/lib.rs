@@ -1,4 +1,4 @@
-//! Application iced de SSHRUST.
+//! Application iced de Roselet.
 
 pub mod app;
 pub mod app_dirs;
@@ -7,6 +7,7 @@ pub mod capture;
 pub mod chain;
 pub mod docker_link;
 pub mod editor;
+pub mod env;
 pub mod errors;
 pub mod fonts;
 pub mod form;

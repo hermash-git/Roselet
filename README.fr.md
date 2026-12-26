@@ -1,11 +1,13 @@
-# SSHRUST
+# Roselet
+
+> **Roselet s’appelait SSHRUST jusqu’à la version 0.4.2.** Même application, même auteur, mêmes clés de signature. Vos données sont copiées au premier lancement ; l’ancien dossier n’est pas modifié.
 
 [English](README.md) · **Français**
 
 Client SSH desktop **100 % Rust**, inspiré de Termius : simple, moderne, thème sombre ou clair.
 Interface en [iced](https://iced.rs), terminal basé sur `alacritty_terminal`, SSH via `russh`, SFTP via `russh-sftp`. Pas de webview, pas de JavaScript, pas de libssh2.
 
-> Statut : **v0.4.2** publiée (https://github.com/hermash-git/SSHrust/releases). v1 (étapes 0 à 9), v0.2 (étapes 10 à 16 : terminal avancé, tunnels, rebonds / ProxyJump, snippets et palette de commandes, sélection limitée au texte, SFTP multiple avec dossiers, mises à jour signées) et v0.3 (étapes 17 à 25 : interface en français et en anglais, surlignage de mots-clés, barre de boutons, journaux de session, volets côte à côte, dossiers imbriqués et réglages hérités, actions à la connexion, Telnet et port série, mots de passe de serveur à la demande, échange de clés post-quantique) et v0.4 (étapes 26 à 30 : plugins WebAssembly installés depuis GitHub et signés, plugins officiels Docker et Tailscale, terminal local ; 0.4.1 : plugins officiels listés et installés en un clic) terminées. Sécurité détaillée dans [docs/securite.md](docs/securite.md), écrans dans [docs/ecrans.md](docs/ecrans.md).
+> Statut : **v0.4.2** publiée (https://github.com/hermash-git/Roselet/releases). v1 (étapes 0 à 9), v0.2 (étapes 10 à 16 : terminal avancé, tunnels, rebonds / ProxyJump, snippets et palette de commandes, sélection limitée au texte, SFTP multiple avec dossiers, mises à jour signées) et v0.3 (étapes 17 à 25 : interface en français et en anglais, surlignage de mots-clés, barre de boutons, journaux de session, volets côte à côte, dossiers imbriqués et réglages hérités, actions à la connexion, Telnet et port série, mots de passe de serveur à la demande, échange de clés post-quantique) et v0.4 (étapes 26 à 30 : plugins WebAssembly installés depuis GitHub et signés, plugins officiels Docker et Tailscale, terminal local ; 0.4.1 : plugins officiels listés et installés en un clic) terminées. Sécurité détaillée dans [docs/securite.md](docs/securite.md), écrans dans [docs/ecrans.md](docs/ecrans.md).
 
 ![Accueil](docs/captures/01-accueil.png)
 
@@ -37,7 +39,7 @@ Interface en [iced](https://iced.rs), terminal basé sur `alacritty_terminal`, S
 | **Proposition de mot de passe sur une invite sudo** | **Fenêtre des snippets (Ctrl+Maj+S)** |
 | ![Barre de proposition de mot de passe](docs/captures/29-proposition-mot-de-passe.png) | ![Fenêtre des snippets](docs/captures/30-fenetre-snippets.png) |
 | **Page d’un plugin (plugin d’exemple)** | **Autoriser un plugin (Réglages › Plugins)** |
-| ![Page de plugin avec l’en-tête de SSHRUST](docs/captures/31-plugin.png) | ![Accord d’un plugin avec un interrupteur par permission](docs/captures/32-reglages-plugins.png) |
+| ![Page de plugin avec l’en-tête de Roselet](docs/captures/31-plugin.png) | ![Accord d’un plugin avec un interrupteur par permission](docs/captures/32-reglages-plugins.png) |
 
 ## Fonctionnalités
 
@@ -61,12 +63,12 @@ Interface en [iced](https://iced.rs), terminal basé sur `alacritty_terminal`, S
 - **Volets côte à côte** : la page Terminal se divise en 2 à 4 volets (Ctrl+Maj+D à droite, Ctrl+Maj+E en bas, Ctrl+Maj+X pour fermer un volet ; la session reste ouverte dans son onglet). Chaque session prend la taille de son volet ; séparateurs à déplacer, clic sur un onglet ou onglet glissé sur un volet. **Saisie partagée** (Ctrl+Maj+I) : ce qui est tapé part dans tous les volets, avec un bandeau rouge et des cadres rouges impossibles à masquer tant qu’elle est active ; toujours désactivée au lancement.
 - **SFTP** : deux volets local / distant (taille, date, droits), sélection multiple (Ctrl+clic, Maj+clic), envoi et téléchargement de fichiers et de dossiers entiers avec progression, débit, temps restant, annulation et historique des transferts (≈ 250 Mo/s en local).
 - **Mises à jour** : vérification au démarrage (au plus une fois par jour, désactivable) sur les releases GitHub, annonce dans la barre latérale, téléchargement puis vérification de la signature minisign avant toute installation (AppImage remplacée, installateur Windows lancé, DMG ouvert, `.deb` enregistré avec la commande à lancer).
-- **Plugins** (API 0.4, instable) : des plugins WebAssembly ajoutent jusqu’à deux sections sous « PLUGINS » dans la barre latérale. Chacun tourne dans un bac à sable sans aucun accès propre (ni fichiers, ni réseau, jamais un secret), avec des limites de mémoire et de calcul ; il ne tourne qu’une fois autorisé, avec les permissions que vous choisissez, et à nouveau après toute modification de son fichier. Chaque page montre un en-tête de SSHRUST que le plugin ne peut pas masquer. Les plugins s’installent depuis leur propre dépôt GitHub (`auteur/dépôt` sur la page Plugins, toujours visible dans la barre latérale) : chaque fichier signé, rien d’écrit avant votre accord, clé de l’auteur retenue à la première installation, mises à jour annoncées au démarrage, version précédente gardée. Les plugins officiels portent une pastille verte (liste signée et clé « plugins ») ; tous les autres sont marqués non officiels. Une section s’ouvre en page ou en fenêtre au-dessus de la page en cours. Voir [docs/plugins.fr.md](docs/plugins.fr.md), l’exemple `examples/plugin-hello` et le modèle `templates/plugin`. Premier plugin officiel : **Docker** (`plugins/docker`) : conteneurs, journaux en direct, statistiques, images, volumes, réseaux et projets compose d’un serveur, et un shell dans un conteneur (après une confirmation de SSHRUST), par sa connexion SSH, rien à installer sur le serveur. Deuxième : **Tailscale** (`plugins/tailscale`, lecture seule) : les machines de votre tailnet avec leur état et leurs tags, ajoutées en hôtes après une confirmation de SSHRUST.
+- **Plugins** (API 0.4, instable) : des plugins WebAssembly ajoutent jusqu’à deux sections sous « PLUGINS » dans la barre latérale. Chacun tourne dans un bac à sable sans aucun accès propre (ni fichiers, ni réseau, jamais un secret), avec des limites de mémoire et de calcul ; il ne tourne qu’une fois autorisé, avec les permissions que vous choisissez, et à nouveau après toute modification de son fichier. Chaque page montre un en-tête de Roselet que le plugin ne peut pas masquer. Les plugins s’installent depuis leur propre dépôt GitHub (`auteur/dépôt` sur la page Plugins, toujours visible dans la barre latérale) : chaque fichier signé, rien d’écrit avant votre accord, clé de l’auteur retenue à la première installation, mises à jour annoncées au démarrage, version précédente gardée. Les plugins officiels portent une pastille verte (liste signée et clé « plugins ») ; tous les autres sont marqués non officiels. Une section s’ouvre en page ou en fenêtre au-dessus de la page en cours. Voir [docs/plugins.fr.md](docs/plugins.fr.md), l’exemple `examples/plugin-hello` et le modèle `templates/plugin`. Premier plugin officiel : **Docker** (`plugins/docker`) : conteneurs, journaux en direct, statistiques, images, volumes, réseaux et projets compose d’un serveur, et un shell dans un conteneur (après une confirmation de Roselet), par sa connexion SSH, rien à installer sur le serveur. Deuxième : **Tailscale** (`plugins/tailscale`, lecture seule) : les machines de votre tailnet avec leur état et leurs tags, ajoutées en hôtes après une confirmation de Roselet.
 - **Réglages** : langue de l’interface (français, anglais, ou celle du système), thème sombre / clair, police du terminal (embarquée ou installée), taille, forme du curseur, aperçu en direct, délai de verrouillage, mot de passe maître.
 
 ## Installation
 
-Paquets prêts à l’emploi sur la [page des releases](https://github.com/hermash-git/SSHrust/releases) : installeur Windows (NSIS `.exe`), macOS (`.dmg`, Apple Silicon, non signé : clic droit › Ouvrir au premier lancement), AppImage et `.deb` Linux. Chaque paquet est accompagné de sa signature `.minisig`. Ils sont construits par GitHub Actions (workflow « Paquets », lancement manuel ou tag `v*`).
+Paquets prêts à l’emploi sur la [page des releases](https://github.com/hermash-git/Roselet/releases) : installeur Windows (NSIS `.exe`), macOS (`.dmg`, Apple Silicon, non signé : clic droit › Ouvrir au premier lancement), AppImage et `.deb` Linux. Chaque paquet est accompagné de sa signature `.minisig`. Ils sont construits par GitHub Actions (workflow « Paquets », lancement manuel ou tag `v*`).
 
 ### Construire soi-même les paquets Linux
 
@@ -77,20 +79,20 @@ cargo install cargo-packager --locked
 ```
 
 ```bash
-cargo packager --release -p sshrust-app
+cargo packager --release -p roselet-app
 ```
 
 Résultat dans `dist/` :
 
-- `sshrust_0.2.0_x86_64.AppImage` : exécutable portable (`chmod +x`, puis lancer) ;
-- `PKGBUILD` + `sshrust_0.2.0_x86_64.tar.gz` : paquet pour Arch / CachyOS (`cd dist && makepkg -si`).
+- `roselet_0.2.0_x86_64.AppImage` : exécutable portable (`chmod +x`, puis lancer) ;
+- `PKGBUILD` + `roselet_0.2.0_x86_64.tar.gz` : paquet pour Arch / CachyOS (`cd dist && makepkg -si`).
 
 La construction de l'AppImage télécharge linuxdeploy et appimagetool dans `~/.cache/.cargo-packager/`.
 
 Ou directement depuis les sources :
 
 ```bash
-cargo run --release -p sshrust-app
+cargo run --release -p roselet-app
 ```
 
 ## Prise en main
@@ -118,19 +120,19 @@ cargo run --release -p sshrust-app
 
 ## Fichiers
 
-Sous Linux dans `~/.config/sshrust/`, sous Windows dans `%APPDATA%\sshrust\config\`, sous macOS dans `~/Library/Application Support/` (dossier sshrust) :
+Sous Linux dans `~/.config/roselet/`, sous Windows dans `%APPDATA%\roselet\config\`, sous macOS dans `~/Library/Application Support/` (dossier roselet) :
 
 | Fichier | Contenu |
 |---|---|
 | `hosts.toml` | Hôtes, snippets et tunnels (aucun secret) |
-| `known_hosts` | Clés d'hôtes approuvées dans SSHRUST (format OpenSSH) |
+| `known_hosts` | Clés d'hôtes approuvées dans Roselet (format OpenSSH) |
 | `vault.age` | Trousseau chiffré (mots de passe, passphrases), si créé |
 | `settings.toml` | Réglages |
 | `plugins.toml` | Plugins autorisés : empreinte du fichier, permissions, activé ou non ; dépôt et clé d’auteur des plugins installés depuis GitHub |
 
-Les plugins sont dans le dossier des données : `~/.local/share/sshrust/plugins/` sous Linux, `%APPDATA%\sshrust\data\plugins\` sous Windows, `~/Library/Application Support/sshrust/plugins/` sous macOS (leur stockage dans `plugin-data/` à côté).
+Les plugins sont dans le dossier des données : `~/.local/share/roselet/plugins/` sous Linux, `%APPDATA%\roselet\data\plugins\` sous Windows, `~/Library/Application Support/roselet/plugins/` sous macOS (leur stockage dans `plugin-data/` à côté).
 
-Variables d'essai (pour ne pas toucher à la vraie configuration) : `SSHRUST_HOSTS_FILE`, `SSHRUST_SETTINGS_FILE`, `SSHRUST_SSH_CONFIG`, `SSHRUST_KNOWN_HOSTS`, `SSHRUST_SSH_KNOWN_HOSTS`, `SSHRUST_VAULT_FILE`, `SSHRUST_AUTO_LOCK_SECS`, `SSHRUST_KEEPALIVE_SECS`, `SSHRUST_PLUGINS_DIR`, `SSHRUST_PLUGIN_DATA_DIR`, `SSHRUST_GITHUB_API` (plugins depuis un serveur d’essai local ; `SSHRUST_PLUGINS_KEY` seulement avec lui).
+Variables d'essai (pour ne pas toucher à la vraie configuration) : `ROSELET_HOSTS_FILE`, `ROSELET_SETTINGS_FILE`, `ROSELET_SSH_CONFIG`, `ROSELET_KNOWN_HOSTS`, `ROSELET_SSH_KNOWN_HOSTS`, `ROSELET_VAULT_FILE`, `ROSELET_AUTO_LOCK_SECS`, `ROSELET_KEEPALIVE_SECS`, `ROSELET_PLUGINS_DIR`, `ROSELET_PLUGIN_DATA_DIR`, `ROSELET_GITHUB_API` (plugins depuis un serveur d’essai local ; `ROSELET_PLUGINS_KEY` seulement avec lui).
 
 ## Développement
 
@@ -147,17 +149,17 @@ cargo test --workspace
 Tests de bout en bout contre le serveur Docker local (voir [docker/README.md](docker/README.md)) :
 
 ```bash
-SSHRUST_TEST_FP=$(docker exec sshrust-test ssh-keygen -lf /config/ssh_host_keys/ssh_host_ed25519_key.pub | awk '{print $2}') cargo test --workspace -- --include-ignored
+ROSELET_TEST_FP=$(docker exec sshrust-test ssh-keygen -lf /config/ssh_host_keys/ssh_host_ed25519_key.pub | awk '{print $2}') cargo test --workspace -- --include-ignored
 ```
 
 Autres outils :
 
-- CLI SSH minimal : `cargo run -p sshrust-core --example shell -- <SHA256:…> [--key docker/test_key]` ;
-- fluidité du terminal : `cargo run --release -p sshrust-app --example flood` ;
-- coût du trousseau : `cargo run --release -p sshrust-vault --example kdf_timing` ;
-- icône : `cargo run -p sshrust-app --example icon` ;
-- plugin d’exemple et modèle de plugin (demandent `rustup target add wasm32-unknown-unknown`) : `cargo test -p sshrust-plugin --test example -- --ignored` (compile et charge aussi les plugins Docker et Tailscale) ;
-- captures du README (données fictives, aucune connexion) : `SSHRUST_SCREENSHOT=docs/captures cargo run --release -p sshrust-app` (en anglais : `SSHRUST_SCREENSHOT=docs/captures/en SSHRUST_SCREENSHOT_LANG=en`).
+- CLI SSH minimal : `cargo run -p roselet-core --example shell -- <SHA256:…> [--key docker/test_key]` ;
+- fluidité du terminal : `cargo run --release -p roselet-app --example flood` ;
+- coût du trousseau : `cargo run --release -p roselet-vault --example kdf_timing` ;
+- icône : `cargo run -p roselet-app --example icon` ;
+- plugin d’exemple et modèle de plugin (demandent `rustup target add wasm32-unknown-unknown`) : `cargo test -p roselet-plugin --test example -- --ignored` (compile et charge aussi les plugins Docker et Tailscale) ;
+- captures du README (données fictives, aucune connexion) : `ROSELET_SCREENSHOT=docs/captures cargo run --release -p roselet-app` (en anglais : `ROSELET_SCREENSHOT=docs/captures/en ROSELET_SCREENSHOT_LANG=en`).
 
 | Dossier | Rôle |
 |---|---|
@@ -166,7 +168,7 @@ Autres outils :
 | `crates/terminal` | Moteur de terminal, saisie clavier, widget iced |
 | `crates/app` | Application iced (écrans, thème, polices, réglages) |
 | `crates/plugin-api`, `crates/plugin` | Protocole des plugins, puis bac à sable, manifeste, accords et stockage (sans dépendance à iced) |
-| `crates/plugin-sdk`, `examples/plugin-hello`, `templates/plugin` | Bibliothèque pour écrire un plugin en Rust (dépendance git avec le tag de SSHRUST), plugin d’exemple, modèle de dépôt de plugin |
+| `crates/plugin-sdk`, `examples/plugin-hello`, `templates/plugin` | Bibliothèque pour écrire un plugin en Rust (dépendance git avec le tag de Roselet), plugin d’exemple, modèle de dépôt de plugin |
 | `plugins/tailscale` | Plugin Tailscale officiel, en lecture seule (publié dans son propre dépôt) |
 | `docs/` | Spécification des écrans, document de sécurité, captures (françaises dans `docs/captures`, anglaises dans `docs/captures/en`) |
 | `docker/` | Serveur SSH de test local (identifiants jetables) |

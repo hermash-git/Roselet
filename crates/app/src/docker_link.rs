@@ -4,7 +4,7 @@
 //! (journaux, statistiques) sont regroupés avant d'être envoyés au plugin.
 //!
 //! Chemin vers le démon (étape 28c), choisi une fois par connexion avant toute demande : le
-//! socket, sinon `docker system dial-stdio` (même API), sinon `sudo -n`, sinon SSHRUST
+//! socket, sinon `docker system dial-stdio` (même API), sinon `sudo -n`, sinon Roselet
 //! demande à l'utilisateur s'il veut `sudo` (mot de passe gardé pour cette connexion
 //! seulement, jamais vu par le plugin).
 //!
@@ -18,10 +18,10 @@ use std::time::Duration;
 use iced::Subscription;
 use iced::futures::channel::mpsc::Sender;
 use iced::futures::{SinkExt, Stream};
-use sshrust_core::docker::{DEFAULT_SOCKET, DockerError, DockerRoute, Sudo};
-use sshrust_core::docker_cli::{self, ComposeAction, UpOption};
-use sshrust_core::stack_file::Written;
-use sshrust_core::{Session, Zeroizing};
+use roselet_core::docker::{DEFAULT_SOCKET, DockerError, DockerRoute, Sudo};
+use roselet_core::docker_cli::{self, ComposeAction, UpOption};
+use roselet_core::stack_file::Written;
+use roselet_core::{Session, Zeroizing};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::JoinHandle;
 
@@ -62,10 +62,9 @@ impl std::fmt::Debug for SudoAnswer {
     }
 }
 
-/// Socket Docker du serveur. `SSHRUST_DOCKER_SOCKET` le remplace (essais : faux démon).
+/// Socket Docker du serveur. `ROSELET_DOCKER_SOCKET` le remplace (essais : faux démon).
 pub fn socket() -> String {
-    std::env::var("SSHRUST_DOCKER_SOCKET")
-        .ok()
+    crate::env::var("ROSELET_DOCKER_SOCKET")
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| DEFAULT_SOCKET.to_owned())
 }
@@ -154,7 +153,7 @@ impl DockerCommand {
 #[derive(Debug, Clone)]
 pub enum DockerEvent {
     Ready(UnboundedSender<DockerCommand>),
-    /// Le démon refuse l'utilisateur et sudo demande un mot de passe : SSHRUST pose la
+    /// Le démon refuse l'utilisateur et sudo demande un mot de passe : Roselet pose la
     /// question (`retry` = le mot de passe précédent a été refusé). `files` : c'est un fichier
     /// de stack qui est refusé, pas Docker.
     NeedSudo {
@@ -247,7 +246,7 @@ async fn run(
     secret: &SecretSlot,
     socket: String,
     output: &mut Sender<(u64, DockerEvent)>,
-) -> sshrust_core::Result<()> {
+) -> roselet_core::Result<()> {
     let session = Arc::new(session::open(connection, secret).await?);
     let (commands, mut orders) = unbounded_channel();
     let _ = output.send((host_id, DockerEvent::Ready(commands))).await;

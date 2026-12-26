@@ -7,8 +7,8 @@ use std::collections::HashSet;
 
 use iced::widget::{Space, checkbox, column, container, row, text};
 use iced::{Alignment, Element, Length, Task};
-use sshrust_core::{MAX_PASSWORDS, SessionPassword, Zeroizing};
-use sshrust_terminal::Screen;
+use roselet_core::{MAX_PASSWORDS, SessionPassword, Zeroizing};
+use roselet_terminal::Screen;
 
 use crate::app::{App, Message, Modal, SecretKind, SecretPrompt};
 use crate::palette::Filter;
@@ -576,7 +576,7 @@ mod tests {
 
     /// Dans l'app : deux sessions, seul l'hôte `web` a des mots de passe.
     mod in_the_app {
-        use sshrust_core::{Host, HostAuth, HostStore};
+        use roselet_core::{Host, HostAuth, HostStore};
         use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
         use super::*;
@@ -613,7 +613,7 @@ mod tests {
         fn app(web: Vec<SessionPassword>) -> (App, Vec<UnboundedReceiver<Command>>) {
             static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
             let dir = std::env::temp_dir().join(format!(
-                "sshrust-passwords-{}-{}",
+                "roselet-passwords-{}-{}",
                 std::process::id(),
                 N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
             ));
@@ -745,7 +745,7 @@ mod tests {
             let id = app.tab_passwords(1)[0].id;
             app.remembered_actions
                 .insert(id, Zeroizing::new("remembered".into()));
-            app.tabs[0].connection.protocol = sshrust_core::Protocol::Telnet;
+            app.tabs[0].connection.protocol = roselet_core::Protocol::Telnet;
             let _ = app.update(Message::TypePassword(1, id));
             let Some(Modal::Secret(prompt)) = &app.modal else {
                 panic!("invite attendue malgré le mot de passe mémorisé");

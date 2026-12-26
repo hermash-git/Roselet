@@ -4,12 +4,12 @@
 //! Fichier séparé : cargo exécute les binaires de test l'un après l'autre, donc geler le
 //! conteneur ne perturbe pas les autres tests Docker.
 //!
-//! `SSHRUST_TEST_FP=SHA256:… cargo test -p sshrust-core --test network_cut -- --ignored --nocapture`
+//! `ROSELET_TEST_FP=SHA256:… cargo test -p roselet-core --test network_cut -- --ignored --nocapture`
 
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use sshrust_core::{
+use roselet_core::{
     Auth, CloseReason, ConnectOptions, HostKeyPolicy, Session, ShellEvent, Target, Zeroizing,
 };
 
@@ -21,10 +21,10 @@ fn target() -> Target {
         port: 2222,
         user: "test".into(),
         host_key: HostKeyPolicy::Fingerprint(
-            std::env::var("SSHRUST_TEST_FP")
+            std::env::var("ROSELET_TEST_FP")
                 .ok()
                 .filter(|fp| !fp.is_empty())
-                .expect("SSHRUST_TEST_FP absente ou vide (voir docker/README.md)"),
+                .expect("ROSELET_TEST_FP absente ou vide (voir docker/README.md)"),
         ),
     }
 }
@@ -97,7 +97,7 @@ async fn keepalive_detects_a_frozen_server() {
     );
     match &closed {
         CloseReason::ConnectionLost(why) => {
-            assert_eq!(*why, sshrust_core::LostReason::Keepalive, "{why}")
+            assert_eq!(*why, roselet_core::LostReason::Keepalive, "{why}")
         }
         other => panic!("raison inattendue : {other:?}"),
     }

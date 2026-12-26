@@ -7,7 +7,7 @@ use std::fmt;
 
 use iced::widget::{Space, button, column, container, pick_list, row, text, tooltip};
 use iced::{Alignment, Background, Border, Element, Length};
-use sshrust_core::{HostStore, MAX_BUTTONS, Snippet};
+use roselet_core::{HostStore, MAX_BUTTONS, Snippet};
 
 use crate::theme::Theme;
 use crate::{fonts, t, ui};
@@ -226,7 +226,7 @@ pub fn editor<'a, M: Clone + 'a>(
 
 #[cfg(test)]
 mod tests {
-    use sshrust_core::{Host, HostAuth};
+    use roselet_core::{Host, HostAuth};
     use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
     use super::*;
@@ -265,7 +265,7 @@ mod tests {
     fn app() -> (App, Vec<UnboundedReceiver<Command>>) {
         static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "sshrust-buttons-{}-{}",
+            "roselet-buttons-{}-{}",
             std::process::id(),
             N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));

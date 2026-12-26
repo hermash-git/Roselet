@@ -19,7 +19,7 @@ use crate::t;
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 
 /// Dernière version publiée (l'API exclut les brouillons et les préversions).
-const LATEST_URL: &str = "https://api.github.com/repos/hermash-git/SSHrust/releases/latest";
+const LATEST_URL: &str = "https://api.github.com/repos/hermash-git/Roselet/releases/latest";
 
 /// Clé publique minisign des paquets publiés. Seul un paquet signé par la clé privée
 /// correspondante (secret du dépôt GitHub) est installé.
@@ -199,7 +199,7 @@ pub(crate) fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(15)))
         .timeout_global(Some(Duration::from_secs(30 * 60)))
-        .user_agent(format!("SSHRUST/{CURRENT}"))
+        .user_agent(format!("Roselet/{CURRENT}"))
         .build()
         .into()
 }
@@ -533,14 +533,14 @@ wSH4fBnA9Krne5KW+cj11zp7r4tSfvmfHnSeK5LssGwdRk5AF76AeNkVe5Zj52UayGQ5bY3SOQ0aOANK
     }
 
     const ASSETS: &[&str] = &[
-        "SSHRUST_0.2.1_aarch64.dmg",
-        "SSHRUST_0.2.1_aarch64.dmg.minisig",
-        "sshrust_0.2.1_amd64.deb",
-        "sshrust_0.2.1_amd64.deb.minisig",
-        "sshrust_0.2.1_x64-setup.exe",
-        "sshrust_0.2.1_x64-setup.exe.minisig",
-        "sshrust_0.2.1_x86_64.AppImage",
-        "sshrust_0.2.1_x86_64.AppImage.minisig",
+        "ROSELET_0.2.1_aarch64.dmg",
+        "ROSELET_0.2.1_aarch64.dmg.minisig",
+        "roselet_0.2.1_amd64.deb",
+        "roselet_0.2.1_amd64.deb.minisig",
+        "roselet_0.2.1_x64-setup.exe",
+        "roselet_0.2.1_x64-setup.exe.minisig",
+        "roselet_0.2.1_x86_64.AppImage",
+        "roselet_0.2.1_x86_64.AppImage.minisig",
     ];
 
     fn platform(os: &'static str, arch: &'static str, appimage: bool) -> Platform {
@@ -566,13 +566,13 @@ wSH4fBnA9Krne5KW+cj11zp7r4tSfvmfHnSeK5LssGwdRk5AF76AeNkVe5Zj52UayGQ5bY3SOQ0aOANK
             names(package("linux", "x86_64", true)),
             Some((
                 Kind::AppImage,
-                "sshrust_0.2.1_x86_64.AppImage".into(),
-                "https://x/sshrust_0.2.1_x86_64.AppImage.minisig".into()
+                "roselet_0.2.1_x86_64.AppImage".into(),
+                "https://x/roselet_0.2.1_x86_64.AppImage.minisig".into()
             ))
         );
         assert_eq!(
             package("linux", "x86_64", false).map(|p| p.name),
-            Some("sshrust_0.2.1_amd64.deb".into())
+            Some("roselet_0.2.1_amd64.deb".into())
         );
         assert_eq!(
             package("windows", "x86_64", false).map(|p| p.kind),
@@ -580,7 +580,7 @@ wSH4fBnA9Krne5KW+cj11zp7r4tSfvmfHnSeK5LssGwdRk5AF76AeNkVe5Zj52UayGQ5bY3SOQ0aOANK
         );
         assert_eq!(
             package("macos", "aarch64", false).map(|p| p.name),
-            Some("SSHRUST_0.2.1_aarch64.dmg".into())
+            Some("ROSELET_0.2.1_aarch64.dmg".into())
         );
         // Aucun paquet pour cette architecture (Linux ARM) : la version reste annoncée.
         assert_eq!(package("linux", "aarch64", true), None);
@@ -588,7 +588,7 @@ wSH4fBnA9Krne5KW+cj11zp7r4tSfvmfHnSeK5LssGwdRk5AF76AeNkVe5Zj52UayGQ5bY3SOQ0aOANK
 
     #[test]
     fn an_unsigned_package_is_never_offered() {
-        let unsigned = json("v0.2.1", &["sshrust_0.2.1_x86_64.AppImage"]);
+        let unsigned = json("v0.2.1", &["roselet_0.2.1_x86_64.AppImage"]);
         let release = parse_release(
             &unsigned,
             Version(0, 2, 0),
@@ -636,15 +636,39 @@ wSH4fBnA9Krne5KW+cj11zp7r4tSfvmfHnSeK5LssGwdRk5AF76AeNkVe5Zj52UayGQ5bY3SOQ0aOANK
         }
     }
 
+    /// SSHRUST 0.4.2 et les versions d'avant demandent `hermash-git/SSHrust`, renommé en
+    /// `Roselet` : GitHub redirige, et l'application doit suivre. Essayé sur un dépôt connu
+    /// pour avoir été renommé (`facebook/jest` → `jestjs/jest`).
+    #[test]
+    #[ignore = "réseau : interroge api.github.com"]
+    fn a_renamed_repository_is_followed() {
+        let url = "https://api.github.com/repos/facebook/jest/releases/latest";
+        let Ok(mut response) = api_get(url) else {
+            panic!("redirection non suivie");
+        };
+        let json = response.body_mut().read_to_string().unwrap();
+        let release: GhRelease = serde_json::from_str(&json).unwrap();
+        assert!(
+            Version::parse(&release.tag_name).is_some(),
+            "{}",
+            release.tag_name
+        );
+        assert!(
+            release.html_url.contains("jestjs/jest"),
+            "{}",
+            release.html_url
+        );
+    }
+
     #[test]
     fn appimage_is_replaced_atomically_and_stays_executable() {
-        let dir = std::env::temp_dir().join(format!("sshrust-update-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("roselet-update-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let target = dir.join("SSHRUST.AppImage");
+        let target = dir.join("Roselet.AppImage");
         std::fs::write(&target, b"ancienne").unwrap();
         replace_file(&target, b"nouvelle").unwrap();
         assert_eq!(std::fs::read(&target).unwrap(), b"nouvelle");
-        assert!(!dir.join("SSHRUST.AppImage.update").exists());
+        assert!(!dir.join("Roselet.AppImage.update").exists());
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

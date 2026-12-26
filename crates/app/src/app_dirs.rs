@@ -38,11 +38,11 @@ pub struct AppDirs {
 }
 
 impl AppDirs {
-    /// Dossiers de l'OS. Rien n'est copié pendant un essai (`SSHRUST_HOSTS_FILE` défini).
+    /// Dossiers de l'OS. Rien n'est copié pendant un essai (`ROSELET_HOSTS_FILE` défini).
     pub fn detect() -> Option<Self> {
         let new = directories::ProjectDirs::from("", "", NAME)?;
         let old = directories::ProjectDirs::from("", "", PREVIOUS)?;
-        if std::env::var_os("SSHRUST_HOSTS_FILE").is_some() {
+        if crate::env::var_os("ROSELET_HOSTS_FILE").is_some() {
             return Some(Self {
                 config: new.config_dir().to_owned(),
                 data: new.data_dir().to_owned(),

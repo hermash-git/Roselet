@@ -2,16 +2,16 @@
 //! (the test sshd runs here as the same user). The last test needs the fake `sudo` of the test
 //! server (`docker/sudo/fake-sudo`).
 //!
-//! `SSHRUST_TEST_FP=SHA256:… cargo test -p sshrust-core --test stack_file -- --ignored`
+//! `ROSELET_TEST_FP=SHA256:… cargo test -p roselet-core --test stack_file -- --ignored`
 
 #![cfg(unix)]
 
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
-use sshrust_core::docker::{DockerError, DockerRoute, Sudo};
-use sshrust_core::stack_file::{FileProblem, MAX_STACK_FILE, Probe, Written};
-use sshrust_core::{Auth, HostKeyPolicy, Session, Target, Zeroizing};
+use roselet_core::docker::{DockerError, DockerRoute, Sudo};
+use roselet_core::stack_file::{FileProblem, MAX_STACK_FILE, Probe, Written};
+use roselet_core::{Auth, HostKeyPolicy, Session, Target, Zeroizing};
 
 async fn session() -> Session {
     let target = Target {
@@ -19,10 +19,10 @@ async fn session() -> Session {
         port: 2222,
         user: "test".into(),
         host_key: HostKeyPolicy::Fingerprint(
-            std::env::var("SSHRUST_TEST_FP")
+            std::env::var("ROSELET_TEST_FP")
                 .ok()
                 .filter(|fp| !fp.is_empty())
-                .expect("SSHRUST_TEST_FP absente ou vide (voir docker/README.md)"),
+                .expect("ROSELET_TEST_FP absente ou vide (voir docker/README.md)"),
         ),
     };
     let auth = Auth::Password(Zeroizing::new("sshrust-test".into()));
@@ -32,7 +32,7 @@ async fn session() -> Session {
 /// Folder whose name would break a badly quoted command.
 fn folder(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "sshrust-stack {name}'s $(id) {}",
+        "roselet-stack {name}'s $(id) {}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
@@ -141,7 +141,7 @@ async fn an_env_file_is_created_private_and_bad_files_are_refused() {
     let problem = |result: Result<_, DockerError>| match result {
         Err(DockerError::File(problem)) => problem,
         Err(other) => panic!("{other}"),
-        Ok::<Option<sshrust_core::stack_file::StackFile>, _>(file) => panic!("{file:?}"),
+        Ok::<Option<roselet_core::stack_file::StackFile>, _>(file) => panic!("{file:?}"),
     };
     let read = async |name: &str| {
         let path = dir.join(name);

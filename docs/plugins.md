@@ -3,18 +3,18 @@
 # Writing a plugin (API 0.5, unstable)
 
 > The plugin API is **unstable** during v0.4 and v0.5: it can change from one version to the
-> next. A plugin built for one API version is refused, with a message, by a SSHRUST that does
+> next. A plugin built for one API version is refused, with a message, by a Roselet that does
 > not speak it.
 
 A plugin is a **WebAssembly module without any import**: it cannot open a file, the network, a
-clock or anything else on its own. It is a message machine: SSHRUST sends it an **event**, it
+clock or anything else on its own. It is a message machine: Roselet sends it an **event**, it
 answers with the **page** to show (described, never drawn by the plugin) and **requests** that
-SSHRUST checks against the permissions you granted, then runs itself.
+Roselet checks against the permissions you granted, then runs itself.
 
 ## Folder of a plugin
 
 One folder per plugin, named after its `id`, in the plugin folder shown on the Plugins page
-(Linux: `~/.local/share/sshrust/plugins/`):
+(Linux: `~/.local/share/roselet/plugins/`):
 
 ```
 plugins/
@@ -27,9 +27,9 @@ plugins/
 
 ```toml
 id = "hello"                 # 3 to 40 characters: a-z, 0-9, -  (= folder name)
-name = "Hello"               # 1 to 32 characters, not a SSHRUST name
+name = "Hello"               # 1 to 32 characters, not a Roselet name
 version = "0.1.0"            # x.y.z
-api = "0.1"                  # plugin API version
+api = "0.5"                  # plugin API version
 author = "Me"
 description = { fr = "…", en = "…" }
 permissions = ["hosts.read", "storage"]
@@ -44,8 +44,8 @@ display = "page"             # "page" (whole screen, default) or "popup" (window
 `display` is only a default: the user chooses Page or Window for each section on the Plugins
 page.
 
-Names reserved for SSHRUST (case and accents ignored), refused as plugin name or section title:
-SSHRUST, Terminal, Hosts / Hôtes, SFTP, Tunnels, Snippets, Keychain / Trousseau, Settings /
+Names reserved for Roselet (case and accents ignored), refused as plugin name or section title:
+Roselet, SSHRUST, Terminal, Hosts / Hôtes, SFTP, Tunnels, Snippets, Keychain / Trousseau, Settings /
 Réglages, Vault / Coffre, Security / Sécurité, Updates / Mises à jour, Plugins, Password(s) /
 Mot(s) de passe. An unknown field is refused.
 
@@ -55,10 +55,10 @@ Mot(s) de passe. An unknown field is refused.
 |---|---|
 | `hosts.read` | The host list: id, name, address, port, user, folder, protocol. **Never** a secret, a key path or an authentication method. |
 | `storage` | Its own key → text storage, 1 MiB at most, kept between launches. |
-| `tailscale.read` (0.4) | The Tailscale status of **this computer**, read by SSHRUST itself (see below): names, MagicDNS, addresses, OS, online, tags, last seen, state. Never a key, a login URL or an account. |
-| `hosts.propose` (0.4) | Propose hosts to add. SSHRUST asks you **every time** and only adds them, in the plugin's folder: it never deletes or changes a host. |
-| `docker.files` (0.5) | With `docker`, on the same ticked hosts: read and change the compose files and the `.env` of the compose projects Docker lists, nothing else. SSHRUST does the reading and writing. |
-| `docker` (0.2) | The Docker Engine API of the hosts **you tick one by one** in the plugin card, through SSHRUST's own SSH connection. Docker access is root access on those hosts. |
+| `tailscale.read` (0.4) | The Tailscale status of **this computer**, read by Roselet itself (see below): names, MagicDNS, addresses, OS, online, tags, last seen, state. Never a key, a login URL or an account. |
+| `hosts.propose` (0.4) | Propose hosts to add. Roselet asks you **every time** and only adds them, in the plugin's folder: it never deletes or changes a host. |
+| `docker.files` (0.5) | With `docker`, on the same ticked hosts: read and change the compose files and the `.env` of the compose projects Docker lists, nothing else. Roselet does the reading and writing. |
+| `docker` (0.2) | The Docker Engine API of the hosts **you tick one by one** in the plugin card, through Roselet's own SSH connection. Docker access is root access on those hosts. |
 
 You choose them when allowing the plugin and can remove one at any time; a plugin that asks for a
 new one needs a new approval. The approval is tied to the SHA-256 of `plugin.wasm`: a changed file
@@ -74,8 +74,8 @@ does not run until you allow it again.
 | `roselet_handle` | `(ptr: i32, len: i32) -> i64` | handles the JSON event written at `ptr`; returns the address of the JSON response in the high 32 bits and its length in the low 32 bits |
 
 The old names `sshrust_api`, `sshrust_alloc` and `sshrust_handle` are still accepted, all three
-together, so published plugins keep working. SSHRUST 0.4.1 and older only know the old names: a
-plugin built with the new SDK needs the next version of the app, so set `api = "0.5"`.
+together, so published plugins keep working. SSHRUST 0.4.2 and older only know the old names: a
+plugin built with the new SDK needs Roselet 0.5.0, so set `api = "0.5"`.
 
 Refused at load: any import, a start function, several memories, SIMD, 64-bit memory.
 
@@ -101,7 +101,7 @@ Page elements (`type`): `column`, `row`, `card` (`children`), `text` (`text`, `s
 ## Docker (API 0.2)
 
 `init` gives `docker_hosts`, the ids of the hosts where you ticked Docker. A request names one
-of them; any other host is refused. SSHRUST opens **one SSH connection per host** for Docker
+of them; any other host is refused. Roselet opens **one SSH connection per host** for Docker
 (the usual connection flow: host key, secret, jump hosts), separate from the terminal tabs, and
 reaches `/var/run/docker.sock` through a `direct-streamlocal` channel: nothing is installed on
 the server and the plugin never sees a secret. The connection is opened **only while the
@@ -123,12 +123,12 @@ after 10 minutes without a request.
 
 - `docker_compose`: `action` among `ls`, `up` (`up -d`), `down`, `restart`, `pull`;
   `project` (`[a-z0-9][a-z0-9_-]*`) and `files` (absolute paths, 8 at most) for every
-  action but `ls`, which takes neither. SSHRUST quotes the arguments and uses sudo if the host
+  action but `ls`, which takes neither. Roselet quotes the arguments and uses sudo if the host
   needs it. Answer: `docker_output` (`status`, `stdout`, `stderr`, `truncated`; 512 KiB
   at most each; compose writes its progress on `stderr`), or `docker_end` with an error
   (invalid project, connection…). `ls` gives the JSON of `docker compose ls --all --format
   json` (`Name`, `Status`, `ConfigFiles` separated by commas).
-- `docker_shell`: `host` and `container` (id or name). SSHRUST asks the user, then opens a
+- `docker_shell`: `host` and `container` (id or name). Roselet asks the user, then opens a
   terminal tab running `docker exec -it` (bash, else sh). Nothing comes back to the plugin; a
   refusal (invalid name, page not shown, another window open) arrives as `refused`.
 - A plugin written for 0.2 keeps working; declare `api = "0.3"` to use these requests.
@@ -137,7 +137,7 @@ A complete example is the official Docker plugin, [`sshrust-docker`](https://git
 
 ## API 0.4: Tailscale, proposed hosts, badge
 
-- `tailscale_status` (`id`, permission `tailscale.read`): SSHRUST runs the fixed command
+- `tailscale_status` (`id`, permission `tailscale.read`): Roselet runs the fixed command
   `tailscale status --json` on this computer (found in `PATH`, then
   `C:\Program Files\Tailscale\tailscale.exe` and
   `/Applications/Tailscale.app/Contents/MacOS/Tailscale`), 10 s at most, and answers
@@ -146,7 +146,7 @@ A complete example is the official Docker plugin, [`sshrust-docker`](https://git
   `last_seen`) or `error`: `not_installed`, `timeout`, `failed: <first line of the
   error>` (for example the daemon is not running), `invalid`. One read at a time per plugin.
 - `propose_hosts` (`hosts`: `key`, `name`, `address`, `port` = 22 by default, `tags`;
-  permission `hosts.propose`, page shown, no other window open): SSHRUST drops invalid entries
+  permission `hosts.propose`, page shown, no other window open): Roselet drops invalid entries
   (address = DNS name or IP only, name without control characters, 64 characters), keeps tags as
   `[A-Za-z0-9_-]` (a `tag:` prefix is removed), sets aside addresses already in your hosts,
   and shows its own window "<plugin> proposes N hosts". Added hosts go into the folder named
@@ -162,7 +162,7 @@ Complete example: the official Tailscale plugin in `plugins/tailscale/`.
 
 ## API 0.5: richer pages, timer
 
-New page elements. SSHRUST draws them with its own colours and icons; a plugin still gives no
+New page elements. Roselet draws them with its own colours and icons; a plugin still gives no
 colour, font or image.
 
 - `grid` (`id`, `columns` with `title` and `width` = share of the width from 1 to 100, `rows`
@@ -171,7 +171,7 @@ colour, font or image.
   empty `row` for the box of the header. A cell is cut at its column.
 - `tabs` (`id`, `items` with `id`, `label`, `icon`, `count`, and `selected`): event `select`.
 - `search` (`id`, `value`, `placeholder`): events of `input`. Do not copy what is typed into
-  `value`: SSHRUST keeps the typed text as long as `value` does not change, and a late answer
+  `value`: Roselet keeps the typed text as long as `value` does not change, and a late answer
   could otherwise drop letters.
 - `action` (`id`, `icon`, `label`, `style`, `compact`, `enabled`): a button with an icon, event
   `click`; `compact` = icon only, the label becomes the tooltip.
@@ -191,12 +191,12 @@ colour, font or image.
 - `split` (`main`, `side`): two parts side by side, one above the other when narrow.
 - `editor` (`id`, `value`, `revision`, `line`, `language`: `plain`, `yaml`, `env`, `marks` with
   `line` from 1 and `tone`): a text editor with line numbers, colours and undo, 60 KiB at most.
-  SSHRUST owns the text: `value` is taken when the editor appears and when `revision` changes
+  Roselet owns the text: `value` is taken when the editor appears and when `revision` changes
   (loading, correction), with the cursor on `line`. Each change gives `input` with the whole text,
   Ctrl+S gives `submit`. Computing is counted per event: keep what you do on each key light.
 - `stack_read` (`id`, `host`, `project`, `file`; permission `docker.files`) → `stack_file` (`id`, `file`,
   `content` and `version`, both absent if the file does not exist), or `docker_end` with an error.
-  A tool running in a container (Dockhand, Portainer…) gives Docker paths of ITS container: SSHRUST
+  A tool running in a container (Dockhand, Portainer…) gives Docker paths of ITS container: Roselet
   finds the real file behind the mounts, and `place` (`path`, `container`) says where. Keep using the
   path Docker gave in your requests.
 - `stack_write` (`id`, `host`, `project`, `file`, `content`, `version` as read, absent = the file must
@@ -211,10 +211,10 @@ colour, font or image.
   while the command runs, then `docker_output` gives the exit code with empty outputs.
 
 Request `timer` (`id`, `seconds` from 1 to 3600, no permission): one `timer` event (`id`), once,
-and only while a page of the plugin is shown and SSHRUST is unlocked; a timer that ends while the
+and only while a page of the plugin is shown and Roselet is unlocked; a timer that ends while the
 page is hidden waits for its return. The same `id` replaces the previous one, 8 at most. Ask for
 the next one after your answers have arrived, never before, and stop when a request fails: a
-request on a lost connection makes SSHRUST connect again.
+request on a lost connection makes Roselet connect again.
 
 A plugin written for 0.1 to 0.4 keeps working; declare `api = "0.5"` to use these. Complete
 example: the Docker plugin, [`sshrust-docker`](https://github.com/hermash-git/sshrust-docker) (`src/containers.rs` for the list, `src/stacks.rs` for the editor).
@@ -234,20 +234,20 @@ shown on its page and a "Restart" button.
 
 ## In Rust
 
-`crates/plugin-sdk` writes the exports for you. It lives in the SSHRUST repository and is used
-as a git dependency **with the tag of the SSHRUST version you target** (the SDK and the API
+`crates/plugin-sdk` writes the exports for you. It lives in the Roselet repository and is used
+as a git dependency **with the tag of the Roselet version you target** (the SDK and the API
 change together):
 
 ```toml
-sshrust-plugin-sdk = { git = "https://github.com/hermash-git/SSHrust", tag = "v0.4.0" }
+roselet-plugin-sdk = { git = "https://github.com/hermash-git/Roselet", tag = "v0.5.0" }
 ```
 
 `Event` is `#[non_exhaustive]`: keep a `_ => {}` branch in your `match`, so a new API version
 with new events does not break your build.
 
 ```rust
-use sshrust_plugin_sdk::Plugin;
-use sshrust_plugin_sdk::api::{Event, Response};
+use roselet_plugin_sdk::Plugin;
+use roselet_plugin_sdk::api::{Event, Response};
 
 #[derive(Default)]
 struct Hello;
@@ -258,7 +258,7 @@ impl Plugin for Hello {
     }
 }
 
-sshrust_plugin_sdk::plugin!(Hello);
+roselet_plugin_sdk::plugin!(Hello);
 ```
 
 `Cargo.toml`: `crate-type = ["cdylib"]`; build with
@@ -275,7 +275,7 @@ GitHub workflow that tests, builds, names, signs and publishes it. Its README gi
 ## Publishing on GitHub
 
 Each plugin lives in **its own repository** and is updated by its releases, without waiting for a
-SSHRUST version. Users install it with `owner/repository` on the Plugins page. The **latest
+Roselet version. Users install it with `owner/repository` on the Plugins page. The **latest
 release** must hold, for the tag `vX.Y.Z`:
 
 | File | Content |
@@ -284,21 +284,21 @@ release** must hold, for the tag `vX.Y.Z`:
 | `<id>-X.Y.Z.toml` | the manifest, with the same `id` and `version` |
 | `.minisig` of each | minisign signature whose trusted comment contains `file:<file name>` (minisign's default comment does) |
 
-SSHRUST downloads everything in memory, checks every signature against the manifest's
+Roselet downloads everything in memory, checks every signature against the manifest's
 `public_key`, and writes nothing before the user allowed it. It **keeps that key** at the first
 installation: a later release signed by another key is refused (like a changed host key). To
 change your key, users must uninstall and reinstall. A version that is not newer than the
 installed one is refused; the previous version is kept for "Go back to version …".
 
 Generate the key with minisign: `minisign -G -W -E` (`-W`: no password, for the CI secret;
-`-E`: classic Ed25519 key, the only kind SSHRUST reads; recent minisign versions need it). Put the **public** key
+`-E`: classic Ed25519 key, the only kind Roselet reads; recent minisign versions need it). Put the **public** key
 in `public_key` and the content of the **secret** key in the repository secret
 `MINISIGN_SECRET_KEY`. Never commit the secret key.
 
 ## Official plugins
 
 A plugin is **official** only if its repository is in the official list `official.toml`
-(release of `hermash-git/sshrust-plugins`, signed by the SSHRUST "plugins" key, distinct from
+(release of `hermash-git/sshrust-plugins`, signed by the Roselet "plugins" key, distinct from
 the app key) **and** its release is signed by that same "plugins" key. Then:
 
 - the user sees a green "Official plugin" pill instead of the orange "Unofficial plugin" one;
@@ -319,7 +319,7 @@ entry in `catalog.toml` (`id`, `name = { fr, en }`, `description = { fr, en }`, 
 
 ## Updates
 
-SSHRUST checks the official list and the latest release of each plugin installed from GitHub at
+Roselet checks the official list and the latest release of each plugin installed from GitHub at
 startup (at most once a day, with the app's update setting) or with "Check now". An update shows
 on the plugin's card and as "N ↑" on the Plugins entry; "Update" shows the same confirmation as
 an installation and asks again for any **new** permission.

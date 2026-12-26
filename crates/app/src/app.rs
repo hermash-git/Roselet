@@ -8,9 +8,9 @@ use iced::keyboard::{self, Key, key::Named};
 use iced::widget::canvas::Canvas;
 use iced::widget::{column, container, row};
 use iced::{Alignment, Element, Length, Size, Subscription, Task, clipboard, time, window};
-use sshrust_core::known_hosts::{self, HostKeyStatus};
-use sshrust_core::{Host, HostAuth, HostStore, Protocol, PublicKey, Zeroizing};
-use sshrust_terminal::{CellMetrics, TerminalEvent, TerminalView};
+use roselet_core::known_hosts::{self, HostKeyStatus};
+use roselet_core::{Host, HostAuth, HostStore, Protocol, PublicKey, Zeroizing};
+use roselet_terminal::{CellMetrics, TerminalEvent, TerminalView};
 
 use crate::app_dirs::{AppDirs, Import};
 use crate::chain::{Chain, Step};
@@ -93,13 +93,13 @@ const CLOSE_GRACE: Duration = Duration::from_secs(5);
 pub enum Modal {
     Secret(SecretPrompt),
     ConfirmDelete(u64),
-    /// Un plugin demande un shell dans un conteneur : SSHRUST demande confirmation.
+    /// Un plugin demande un shell dans un conteneur : Roselet demande confirmation.
     ConfirmDockerShell {
         host_id: u64,
         container: String,
         plugin: String,
     },
-    /// Un plugin propose des hôtes (API 0.4) : SSHRUST demande confirmation.
+    /// Un plugin propose des hôtes (API 0.4) : Roselet demande confirmation.
     ConfirmProposedHosts(crate::plugin_tailscale::Proposal),
     /// SFTP : la destination existe, l'écraser ?
     ConfirmOverwrite {
@@ -129,7 +129,7 @@ pub enum Modal {
         /// Précision sur l'ancienne clé (fichier OpenSSH conservé, ancienne empreinte) ; vide si
         /// rien à ajouter.
         removal: String,
-        /// Nouvelle clé, enregistrée dans le fichier de SSHRUST seulement après confirmation
+        /// Nouvelle clé, enregistrée dans le fichier de Roselet seulement après confirmation
         /// (nom de l'hôte retapé). Elle y fait foi ensuite, même si l'ancienne reste ailleurs.
         replacement: PublicKey,
         /// Nom de l'hôte retapé par l'utilisateur pour confirmer le remplacement.
@@ -203,7 +203,7 @@ pub struct App {
     pub(crate) remembered: HashMap<u64, Zeroizing<String>>,
     /// Secrets d'actions « mémorisés pour cette session », par identifiant d'action.
     pub(crate) remembered_actions: HashMap<u64, Zeroizing<String>>,
-    /// Mots de passe sudo pour Docker mémorisés pour cette session de SSHRUST, par hôte.
+    /// Mots de passe sudo pour Docker mémorisés pour cette session de Roselet, par hôte.
     pub(crate) remembered_sudo: HashMap<u64, Zeroizing<String>>,
     /// Hôtes dont la clé est en cours de vérification (évite les doubles connexions).
     pub(crate) probing: HashSet<u64>,
@@ -411,7 +411,7 @@ impl App {
         };
         // Coffre existant : écran de verrouillage dès le démarrage (contournable à ce stade).
         let (vault, lock_screen) = match &paths {
-            Some(p) if sshrust_vault::Vault::exists(&p.vault_file) => {
+            Some(p) if roselet_vault::Vault::exists(&p.vault_file) => {
                 (VaultState::Locked, Some(LockScreen::new(true)))
             }
             _ => (VaultState::Absent, None),
@@ -550,7 +550,7 @@ impl App {
             }
             Page::Plugin(plugin) => {
                 // Fenêtre surgissante : la page affichée reste derrière.
-                if self.section_display(plugin) == sshrust_plugin::SectionDisplay::Popup {
+                if self.section_display(plugin) == roselet_plugin::SectionDisplay::Popup {
                     // Un plugin ne dessine qu’une page à la fois (API 0.1) : sa propre page
                     // derrière la fenêtre montrerait la même chose.
                     if let Page::Plugin(behind) = self.page
@@ -604,7 +604,7 @@ impl App {
     }
 
     /// Snippets de la barre de cet hôte (vide si la barre est masquée).
-    fn bar_snippets(&self, host_id: u64) -> Vec<&sshrust_core::Snippet> {
+    fn bar_snippets(&self, host_id: u64) -> Vec<&roselet_core::Snippet> {
         match (&self.store, self.host(host_id)) {
             (Ok(store), Some(host)) if self.settings.show_button_bar => {
                 crate::buttons::bar_snippets(store, &host.buttons)
@@ -671,7 +671,7 @@ impl App {
     }
 
     /// Règles de surlignage d'une session de cet hôte (hôte, puis globales, puis préréglages).
-    fn highlights_for(&self, host_id: u64) -> Vec<sshrust_terminal::Highlight> {
+    fn highlights_for(&self, host_id: u64) -> Vec<roselet_terminal::Highlight> {
         let host_rules = self.host(host_id).map_or(&[][..], |h| &h.highlights[..]);
         crate::highlights::engine_rules(host_rules, &self.settings, &self.theme.terminal_palette())
     }
@@ -778,7 +778,7 @@ impl App {
             HostKeyStatus::Known => self.continue_connect(host_id),
             HostKeyStatus::Changed { file, recorded } => {
                 self.notice = None;
-                // L'ancienne clé peut être dans `~/.ssh/known_hosts`, que SSHRUST ne modifie
+                // L'ancienne clé peut être dans `~/.ssh/known_hosts`, que Roselet ne modifie
                 // jamais : le remplacement l'écrira dans SON fichier, qui fera foi.
                 let read_only = file.as_path() != known.own_file();
                 self.modal = Some(Modal::HostKeyChanged {
@@ -843,7 +843,7 @@ impl App {
     }
 
     /// Remplacement VOLONTAIRE d'une clé modifiée : seulement si le nom de l'hôte a été retapé
-    /// exactement. La clé est écrite dans le fichier de SSHRUST (jamais dans celui d'OpenSSH).
+    /// exactement. La clé est écrite dans le fichier de Roselet (jamais dans celui d'OpenSSH).
     fn replace_host_key(&mut self) -> Task<Message> {
         let Some(Modal::HostKeyChanged {
             host_id,
@@ -901,7 +901,7 @@ impl App {
         let kind = match &host.auth {
             // `Inherit` n'existe que dans l'hôte enregistré : résolu, il vaut le mot de passe.
             HostAuth::Password | HostAuth::Inherit => Some(SecretKind::Password),
-            HostAuth::Key { path } => match sshrust_core::key_needs_passphrase(path) {
+            HostAuth::Key { path } => match roselet_core::key_needs_passphrase(path) {
                 Ok(true) => Some(SecretKind::Passphrase),
                 Ok(false) => None,
                 Err(e) => {
@@ -1013,7 +1013,7 @@ impl App {
     pub(crate) fn open_local(&mut self) -> Task<Message> {
         // Sans dossier personnel connu (démo, tests) : dossier courant, et pas de journal.
         let home = self.paths.as_ref().map(|p| p.home.clone());
-        let spec = sshrust_core::local_shell::LocalSpec::from_command_line(
+        let spec = roselet_core::local_shell::LocalSpec::from_command_line(
             &self.settings.local_shell,
             home.clone(),
         );
@@ -1121,7 +1121,7 @@ impl App {
         };
         match &host.auth {
             HostAuth::Password | HostAuth::Inherit => stored().map(Some),
-            HostAuth::Key { path } => match sshrust_core::key_needs_passphrase(path) {
+            HostAuth::Key { path } => match roselet_core::key_needs_passphrase(path) {
                 Ok(false) => Some(None),
                 Ok(true) => stored().map(Some),
                 Err(_) => None,
@@ -1526,7 +1526,7 @@ impl App {
                     .as_ref()
                     .ok()
                     .and_then(|s| s.folder(&path).cloned())
-                    .unwrap_or(sshrust_core::Folder {
+                    .unwrap_or(roselet_core::Folder {
                         path,
                         ..Default::default()
                     });
@@ -1790,7 +1790,7 @@ impl App {
                 }
                 let name = host.name.clone();
                 // Telnet : jamais de secret dans le trousseau (étape 24).
-                let telnet = host.protocol == sshrust_core::Protocol::Telnet;
+                let telnet = host.protocol == roselet_core::Protocol::Telnet;
                 let id = store.upsert(*host);
                 match self.save_store() {
                     Ok(()) => {
@@ -1880,14 +1880,14 @@ impl App {
 
     /// Enregistre les réglages d'un dossier. Refusé s'ils créent une boucle de rebonds
     /// (un rebond hérité qui passe par un hôte du même dossier, par exemple).
-    fn save_folder(&mut self, folder: sshrust_core::Folder) -> Task<Message> {
+    fn save_folder(&mut self, folder: roselet_core::Folder) -> Task<Message> {
         let Ok(store) = &mut self.store else {
             return Task::none();
         };
         let before = store
             .folder(&folder.path)
             .cloned()
-            .unwrap_or(sshrust_core::Folder {
+            .unwrap_or(roselet_core::Folder {
                 path: folder.path.clone(),
                 ..Default::default()
             });
@@ -1935,7 +1935,7 @@ impl App {
         let (Some(paths), Ok(store)) = (&self.paths, &self.store) else {
             return;
         };
-        self.ssh_config_new = sshrust_core::import_ssh_config(
+        self.ssh_config_new = roselet_core::import_ssh_config(
             &paths.ssh_config,
             &paths.home,
             &storage::default_user(),
@@ -1960,7 +1960,7 @@ impl App {
                 file = paths.ssh_config.display().to_string()
             ));
         }
-        let hosts = match sshrust_core::import_ssh_config(
+        let hosts = match roselet_core::import_ssh_config(
             &paths.ssh_config,
             &paths.home,
             &storage::default_user(),
@@ -2295,7 +2295,7 @@ impl App {
             .height(Length::Fill)
             .style(move |_| ui::surface(c.border, None));
         let base = self.form_overlay(row![self.sidebar(), divider, main].into());
-        // Fenêtre d’un plugin : sous les invites de SSHRUST (secret, palette, verrouillage).
+        // Fenêtre d’un plugin : sous les invites de Roselet (secret, palette, verrouillage).
         let base = self.plugin_popup_overlay(base);
         let base = match &self.modal {
             Some(modal) => self.modal_view(base, modal),
@@ -2985,8 +2985,8 @@ impl App {
 
     pub fn title(&self) -> String {
         match self.active_tab() {
-            Some(tab) => format!("SSHRUST · {}", tab.title),
-            None => "SSHRUST".into(),
+            Some(tab) => format!("Roselet · {}", tab.title),
+            None => "Roselet".into(),
         }
     }
 
@@ -3048,7 +3048,7 @@ fn short_cipher(name: &str) -> &str {
 fn direct_connection(host: &Host) -> Connection {
     Connection {
         host_id: host.id,
-        target: host.target(sshrust_core::HostKeyPolicy::Fingerprint(String::new())),
+        target: host.target(roselet_core::HostKeyPolicy::Fingerprint(String::new())),
         auth: HostAuth::Password,
         jumps: Vec::new(),
         log: None,
@@ -3116,7 +3116,7 @@ pub(crate) fn format_duration(d: Duration) -> String {
 /// navigateur peut prendre un moment). Le lien a déjà été filtré (`is_openable`) ; on le
 /// revérifie ici, juste avant l'appel.
 pub(crate) fn open_link(uri: String) -> Task<Message> {
-    if !sshrust_terminal::is_openable(&uri) {
+    if !roselet_terminal::is_openable(&uri) {
         return Task::none();
     }
     Task::future(async move {
@@ -3208,7 +3208,7 @@ mod tests {
 #[cfg(test)]
 mod local_terminal_tests {
     use iced::keyboard::{Key, Location, Modifiers};
-    use sshrust_core::CloseReason;
+    use roselet_core::CloseReason;
 
     use super::*;
     use crate::session::SessionEvent;
@@ -3268,7 +3268,7 @@ mod local_terminal_tests {
         assert!(!app.tabs[0].wants_auto_reconnect(&ended));
         let lost = SessionEvent::Closed(
             None,
-            CloseReason::ConnectionLost(sshrust_core::LostReason::Cut),
+            CloseReason::ConnectionLost(roselet_core::LostReason::Cut),
         );
         assert!(!app.tabs[0].wants_auto_reconnect(&lost));
         app.tabs[0].on_session(ended);

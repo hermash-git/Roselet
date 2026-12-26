@@ -2,7 +2,7 @@
 
 use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment, Element, Length};
-use sshrust_core::HostAuth;
+use roselet_core::HostAuth;
 
 use crate::app::{App, Message};
 use crate::locking::{VaultMessage, VaultState};

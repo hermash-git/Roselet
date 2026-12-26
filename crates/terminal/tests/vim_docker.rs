@@ -2,14 +2,14 @@
 //! Prouve la chaîne complète (taille du PTY, TERM, écran alternatif, mode curseur applicatif,
 //! réponses du terminal).
 //!
-//! `SSHRUST_TEST_FP=SHA256:… cargo test -p sshrust-terminal --test vim_docker -- --ignored --nocapture`
+//! `ROSELET_TEST_FP=SHA256:… cargo test -p roselet-terminal --test vim_docker -- --ignored --nocapture`
 
 use std::time::Duration;
 
 use iced::keyboard::key::Named;
 use iced::keyboard::{Key, Modifiers};
-use sshrust_core::{Auth, HostKeyPolicy, Session, Shell, ShellEvent, Target, Zeroizing};
-use sshrust_terminal::{
+use roselet_core::{Auth, HostKeyPolicy, Session, Shell, ShellEvent, Target, Zeroizing};
+use roselet_terminal::{
     Engine, MouseAction, MouseButton, MouseTracking, Palette, Rgb, Screen, encode_key,
     encode_mouse, encode_paste,
 };
@@ -23,10 +23,10 @@ fn target() -> Target {
         port: 2222,
         user: "test".into(),
         host_key: HostKeyPolicy::Fingerprint(
-            std::env::var("SSHRUST_TEST_FP")
+            std::env::var("ROSELET_TEST_FP")
                 .ok()
                 .filter(|fp| !fp.is_empty())
-                .expect("SSHRUST_TEST_FP absente ou vide (voir docker/README.md)"),
+                .expect("ROSELET_TEST_FP absente ou vide (voir docker/README.md)"),
         ),
     }
 }
@@ -119,34 +119,34 @@ async fn vim_round_trip_through_engine() {
     };
 
     t.wait_for("prompt", |s| contains(s, "$")).await;
-    t.type_text("rm -f /tmp/sshrust.txt; stty size; echo T=$TERM\r")
+    t.type_text("rm -f /tmp/roselet.txt; stty size; echo T=$TERM\r")
         .await;
     t.wait_for("stty", |s| contains(s, "T=xterm-256color"))
         .await;
     assert!(contains(&t.engine.snapshot(), &format!("{ROWS} {COLS}")));
 
     // vim : écran alternatif + mode curseur applicatif.
-    t.type_text("vim /tmp/sshrust.txt\r").await;
+    t.type_text("vim /tmp/roselet.txt\r").await;
     t.wait_for("vim", |s| s.row_text(1).starts_with('~')).await;
     assert!(t.engine.input_mode().app_cursor, "vim doit activer DECCKM");
 
-    t.type_text("iBonjour SSHRUST").await;
+    t.type_text("iBonjour Roselet").await;
     t.key(Key::Named(Named::Escape), None).await;
-    t.wait_for("texte saisi", |s| s.row_text(0) == "Bonjour SSHRUST")
+    t.wait_for("texte saisi", |s| s.row_text(0) == "Bonjour Roselet")
         .await;
 
-    // Flèche gauche (encodée ESC O D) puis `x` : supprime le « R » avant le « T » final.
+    // Flèche gauche (encodée ESC O D) puis `x` : supprime le « e » avant le « t » final.
     t.key(Key::Named(Named::ArrowLeft), None).await;
     t.type_text("x").await;
-    t.wait_for("flèche + x", |s| s.row_text(0) == "Bonjour SSHRUT")
+    t.wait_for("flèche + x", |s| s.row_text(0) == "Bonjour Roselt")
         .await;
 
     t.type_text(":wq\r").await;
     t.wait_for("retour au shell", |s| !s.row_text(1).starts_with('~'))
         .await;
-    t.type_text("cat /tmp/sshrust.txt\r").await;
+    t.type_text("cat /tmp/roselet.txt\r").await;
     t.wait_for("cat", |s| {
-        (0..s.rows).any(|r| s.row_text(r) == "Bonjour SSHRUT")
+        (0..s.rows).any(|r| s.row_text(r) == "Bonjour Roselt")
     })
     .await;
     assert!(

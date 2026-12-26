@@ -84,7 +84,7 @@ impl App {
         .spacing(t.spacing.x(0.5));
 
         // Groupe « Plugins » toujours visible : la page de gestion d'abord, puis les sections
-        // des plugins, sous leur propre séparateur, jamais mêlées aux pages de SSHRUST (un
+        // des plugins, sous leur propre séparateur, jamais mêlées aux pages de Roselet (un
         // plugin ne doit pas pouvoir passer pour l'une d'elles).
         let mut plugins = column![
             ui::section_label(t, &t!("nav-plugins")),
@@ -111,12 +111,12 @@ impl App {
                 .and_then(|e| e.run.as_ref()?.badge.as_ref())
                 .map(|badge| {
                     let color = match badge.tone {
-                        sshrust_plugin::api::Tone::Neutral => c.text_subtle,
-                        sshrust_plugin::api::Tone::Success => c.success,
-                        sshrust_plugin::api::Tone::Warning => c.warning,
-                        sshrust_plugin::api::Tone::Error => c.error,
-                        sshrust_plugin::api::Tone::Info => c.accent,
-                        sshrust_plugin::api::Tone::Accent => c.violet,
+                        roselet_plugin::api::Tone::Neutral => c.text_subtle,
+                        roselet_plugin::api::Tone::Success => c.success,
+                        roselet_plugin::api::Tone::Warning => c.warning,
+                        roselet_plugin::api::Tone::Error => c.error,
+                        roselet_plugin::api::Tone::Info => c.accent,
+                        roselet_plugin::api::Tone::Accent => c.violet,
                     };
                     (badge.text.clone(), color)
                 });

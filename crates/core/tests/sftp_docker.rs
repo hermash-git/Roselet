@@ -1,13 +1,13 @@
 //! SFTP de bout en bout contre le conteneur Docker.
 //!
-//! `SSHRUST_TEST_FP=SHA256:… cargo test -p sshrust-core --test sftp_docker -- --ignored --nocapture`
+//! `ROSELET_TEST_FP=SHA256:… cargo test -p roselet-core --test sftp_docker -- --ignored --nocapture`
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use sshrust_core::sftp::part_path;
-use sshrust_core::{
+use roselet_core::sftp::part_path;
+use roselet_core::{
     Auth, CancelFlag, Error, HostKeyPolicy, Progress, Session, Sftp, Target, Zeroizing,
 };
 
@@ -19,10 +19,10 @@ fn target() -> Target {
         port: 2222,
         user: "test".into(),
         host_key: HostKeyPolicy::Fingerprint(
-            std::env::var("SSHRUST_TEST_FP")
+            std::env::var("ROSELET_TEST_FP")
                 .ok()
                 .filter(|fp| !fp.is_empty())
-                .expect("SSHRUST_TEST_FP absente ou vide (voir docker/README.md)"),
+                .expect("ROSELET_TEST_FP absente ou vide (voir docker/README.md)"),
         ),
     }
 }
@@ -39,7 +39,7 @@ struct TempDir(PathBuf);
 
 impl TempDir {
     fn new(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("sshrust-sftp-{}-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("roselet-sftp-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         Self(dir)
     }
@@ -131,7 +131,7 @@ async fn round_trip_100_mb_with_progress() {
     let (local, back) = (dir.join("source.bin"), dir.join("retour.bin"));
     make_file(&local, 100 * MB);
     let (session, sftp) = connect().await;
-    let remote = "/tmp/sshrust-100m.bin";
+    let remote = "/tmp/roselet-100m.bin";
     let cancel = CancelFlag::default();
 
     let mut last = Progress { done: 0, total: 0 };
@@ -192,7 +192,7 @@ async fn cancelled_transfers_leave_no_partial_file() {
     let local = dir.join("gros.bin");
     make_file(&local, 50 * MB);
     let (session, sftp) = connect().await;
-    let remote = "/tmp/sshrust-annule.bin";
+    let remote = "/tmp/roselet-annule.bin";
 
     // Envoi annulé après ~10 Mo : erreur `Cancelled`, rien ne reste côté serveur.
     let cancel = CancelFlag::default();
@@ -217,7 +217,7 @@ async fn cancelled_transfers_leave_no_partial_file() {
     );
 
     // Téléchargement annulé : ni fichier final, ni `.part`.
-    let complete = "/tmp/sshrust-complet.bin";
+    let complete = "/tmp/roselet-complet.bin";
     sftp.upload(&local, complete, &mut |_| {}, &CancelFlag::default())
         .await
         .unwrap();
@@ -277,7 +277,7 @@ async fn permission_errors_are_clear() {
 #[tokio::test]
 #[ignore = "nécessite le conteneur Docker"]
 async fn folders_and_several_files_go_both_ways() {
-    use sshrust_core::sftp::{plan_upload, remote_join};
+    use roselet_core::sftp::{plan_upload, remote_join};
 
     let dir = TempDir::new("lot");
     let source = dir.join("source");
@@ -291,7 +291,7 @@ async fn folders_and_several_files_go_both_ways() {
     let (session, sftp) = connect().await;
     let remote_dir = remote_join(
         &sftp.home().await.unwrap(),
-        &format!("sshrust-lot-{}", std::process::id()),
+        &format!("roselet-lot-{}", std::process::id()),
     );
     sftp.make_dir(&remote_dir).await.unwrap();
     // Un dossier qui existe déjà convient.

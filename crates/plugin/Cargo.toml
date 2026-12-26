@@ -1,6 +1,6 @@
 [package]
-name = "sshrust-plugin"
-description = "Moteur des plugins SSHRUST : WebAssembly isolé, manifeste, accords, stockage"
+name = "roselet-plugin"
+description = "Moteur des plugins Roselet : WebAssembly isolé, manifeste, accords, stockage"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,7 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-sshrust-plugin-api.workspace = true
+roselet-plugin-api.workspace = true
 wasmi.workspace = true
 sha2.workspace = true
 serde.workspace = true
@@ -26,7 +26,7 @@ test-signing = ["dep:ed25519-dalek", "dep:blake2"]
 [dev-dependencies]
 wat.workspace = true
 # Les tests de ce crate utilisent le signataire de test.
-sshrust-plugin = { path = ".", features = ["test-signing"] }
+roselet-plugin = { path = ".", features = ["test-signing"] }
 
 [lints]
 workspace = true

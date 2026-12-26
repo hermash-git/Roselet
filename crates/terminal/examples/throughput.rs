@@ -1,10 +1,10 @@
 //! Mesure headless : débit d'analyse du moteur et coût d'un instantané.
 //!
-//! `cargo run --release -p sshrust-terminal --example throughput`
+//! `cargo run --release -p roselet-terminal --example throughput`
 
 use std::time::Instant;
 
-use sshrust_terminal::{Engine, Palette, Rgb, testdata};
+use roselet_terminal::{Engine, Palette, Rgb, testdata};
 
 fn main() {
     // Couleurs quelconques : seule la vitesse compte ici.

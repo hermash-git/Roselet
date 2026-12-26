@@ -3,12 +3,12 @@
 id = "my-plugin"
 name = "My plugin"
 version = "0.1.0"
-api = "0.1"
+api = "0.5"
 author = "Your name"
 description = { en = "What the plugin does, in one sentence.", fr = "Ce que fait le plugin, en une phrase." }
 # Only what the plugin needs: "hosts.read", "storage". The user can refuse each one.
 permissions = ["storage"]
-# Your minisign PUBLIC key (`minisign.pub`, second line). SSHRUST keeps it at the first
+# Your minisign PUBLIC key (`minisign.pub`, second line). Roselet keeps it at the first
 # installation and refuses any later release signed by another key.
 public_key = "RWQ...replace-me..."
 

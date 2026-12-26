@@ -1,16 +1,16 @@
-//! Rendu des plugins : page d'une section (en-tête de SSHRUST impossible à masquer + page
+//! Rendu des plugins : page d'une section (en-tête de Roselet impossible à masquer + page
 //! décrite par le plugin, dessinée avec le thème) et Réglages › Plugins (accords).
 
 use iced::widget::{Space, column, container, opaque, row, scrollable, stack, text, text_input};
 use iced::{Alignment, Color, Element, Length};
-use sshrust_plugin::api::Permission;
-use sshrust_plugin::{SectionDisplay, Status};
+use roselet_plugin::api::Permission;
+use roselet_plugin::{SectionDisplay, Status};
 
 use crate::app::{App, Message, Page};
 use crate::plugins::{InstallState, Pending, PluginMsg, PluginPage};
 use crate::theme::Theme;
 use crate::{fonts, plugin_render, t, ui};
-use sshrust_plugin::package::key_id;
+use roselet_plugin::package::key_id;
 
 /// Taille maximale d’une fenêtre surgissante de plugin (bornée par la fenêtre de l’app).
 const POPUP_WIDTH: f32 = 760.0;
@@ -69,7 +69,7 @@ impl App {
         ]
         .spacing(t.spacing.x(1.0))
         .padding(iced::Padding::ZERO.left(t.spacing.x(4.0)));
-        let hosts: Vec<&sshrust_core::Host> = self
+        let hosts: Vec<&roselet_core::Host> = self
             .store
             .as_ref()
             .map(|s| s.hosts().iter().filter(|h| h.protocol.is_ssh()).collect())
@@ -134,7 +134,7 @@ impl App {
         .into()
     }
 
-    /// En-tête de SSHRUST + page décrite par le plugin (page entière ou fenêtre).
+    /// En-tête de Roselet + page décrite par le plugin (page entière ou fenêtre).
     fn plugin_frame(&self, page: PluginPage, popup: bool) -> Element<'_, Message> {
         let t = &self.theme;
         let c = t.colors;
@@ -150,7 +150,7 @@ impl App {
         let manifest = &entry.found.manifest;
         let lang = crate::i18n::current().code();
 
-        // En-tête de SSHRUST, hors de la zone du plugin : il ne peut pas le masquer ni
+        // En-tête de Roselet, hors de la zone du plugin : il ne peut pas le masquer ni
         // l'imiter (nom, version, « non officiel » toujours affichés).
         let header = container(
             row![

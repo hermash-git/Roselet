@@ -5,17 +5,17 @@
 //! test) et la question sudo. Enfin `docker compose` (arguments protégés, sudo) et l'onglet
 //! « Shell dans le conteneur » (`docker exec -it` dans un PTY).
 //!
-//! `SSHRUST_TEST_FP=SHA256:… cargo test -p sshrust-app --test docker_link -- --ignored --nocapture`
+//! `ROSELET_TEST_FP=SHA256:… cargo test -p roselet-app --test docker_link -- --ignored --nocapture`
 
 #![cfg(unix)]
 
 use std::time::Duration;
 
 use iced::futures::StreamExt;
-use sshrust_app::docker_link::{self, DockerCommand, DockerEvent, SudoAnswer};
-use sshrust_app::session::{self, Command, Connection, SecretSlot, SessionEvent};
-use sshrust_core::docker_cli::{self, ComposeAction, UpOption};
-use sshrust_core::{HostAuth, HostKeyPolicy, Protocol, Target, Zeroizing};
+use roselet_app::docker_link::{self, DockerCommand, DockerEvent, SudoAnswer};
+use roselet_app::session::{self, Command, Connection, SecretSlot, SessionEvent};
+use roselet_core::docker_cli::{self, ComposeAction, UpOption};
+use roselet_core::{HostAuth, HostKeyPolicy, Protocol, Target, Zeroizing};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{UnixListener, UnixStream};
 
@@ -25,10 +25,10 @@ fn target() -> Target {
         port: 2222,
         user: "test".into(),
         host_key: HostKeyPolicy::Fingerprint(
-            std::env::var("SSHRUST_TEST_FP")
+            std::env::var("ROSELET_TEST_FP")
                 .ok()
                 .filter(|fp| !fp.is_empty())
-                .expect("SSHRUST_TEST_FP absente ou vide (voir docker/README.md)"),
+                .expect("ROSELET_TEST_FP absente ou vide (voir docker/README.md)"),
         ),
     }
 }
@@ -64,7 +64,7 @@ async fn serve(mut conn: UnixStream) {
     } else if line.starts_with("GET /containers/json?all=1 ") {
         Some(CONTAINERS.lock().unwrap().clone())
     } else if line.starts_with("GET /volumes/vault_data ") {
-        let folder = std::env::temp_dir().join(format!("sshrust-vault-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("roselet-vault-{}", std::process::id()));
         Some(serde_json::json!({ "Mountpoint": folder }).to_string())
     } else {
         None
@@ -125,7 +125,7 @@ async fn next(
 #[tokio::test]
 #[ignore = "nécessite le serveur SSH de test"]
 async fn plugins_reach_docker_through_the_link_task() {
-    let dir = std::env::temp_dir().join(format!("sshrust-docker-link-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("roselet-docker-link-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let socket = dir.join("docker.sock");
@@ -303,7 +303,7 @@ async fn plugins_reach_docker_through_the_link_task() {
     }
     println!("repli dial-stdio : OK");
 
-    // Démon qui refuse l'utilisateur : SSHRUST demande sudo ; mauvais mot de passe redemandé,
+    // Démon qui refuse l'utilisateur : Roselet demande sudo ; mauvais mot de passe redemandé,
     // la demande en attente part après le bon.
     drop(events);
     std::fs::write(run.join("fakedocker.mode"), "denied").unwrap();
@@ -385,7 +385,7 @@ async fn plugins_reach_docker_through_the_link_task() {
 #[tokio::test]
 #[ignore = "nécessite le serveur SSH de test"]
 async fn compose_arguments_are_quoted_and_the_shell_tab_runs_docker_exec() {
-    let dir = std::env::temp_dir().join(format!("sshrust-docker-cli-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("roselet-docker-cli-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let socket = dir.join("docker.sock");
@@ -583,7 +583,7 @@ async fn compose_arguments_are_quoted_and_the_shell_tab_runs_docker_exec() {
 #[tokio::test]
 #[ignore = "nécessite le serveur SSH de test"]
 async fn a_stack_is_read_checked_saved_and_deployed_live() {
-    let dir = std::env::temp_dir().join(format!("sshrust-stack-link-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("roselet-stack-link-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let socket = dir.join("docker.sock");
@@ -780,8 +780,8 @@ impl Drop for FakeDocker {
 async fn stacks_of_a_tool_in_a_container_are_opened_where_they_really_are() {
     use std::os::unix::fs::PermissionsExt;
     let pid = std::process::id();
-    let dir = std::env::temp_dir().join(format!("sshrust-place-{pid}"));
-    let volume = std::env::temp_dir().join(format!("sshrust-vault-{pid}"));
+    let dir = std::env::temp_dir().join(format!("roselet-place-{pid}"));
+    let volume = std::env::temp_dir().join(format!("roselet-vault-{pid}"));
     for old in [&dir, &volume] {
         let _ = std::fs::remove_dir_all(old);
     }
@@ -916,7 +916,7 @@ async fn stacks_of_a_tool_in_a_container_are_opened_where_they_really_are() {
     assert!(call.contains(compose.to_str().unwrap()), "{call}");
     assert!(!call.contains("/app/data"), "{call}");
 
-    // Volume réservé à root : SSHRUST demande sudo, refuse un mauvais mot de passe, puis lit
+    // Volume réservé à root : Roselet demande sudo, refuse un mauvais mot de passe, puis lit
     // et lance compose par sudo sans redemander.
     let safe = "/vault/safe/compose.yaml";
     let answer = |p: &str| DockerCommand::Sudo(SudoAnswer(Some(Zeroizing::new(p.into()))));

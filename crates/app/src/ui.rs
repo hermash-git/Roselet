@@ -729,7 +729,7 @@ fn panel(t: &Theme, radius: f32) -> container::Style {
     }
 }
 
-/// Logo (`logo.rs`), puis « SSHRUST » si `with_name`.
+/// Logo (`logo.rs`), puis « Roselet » si `with_name`.
 pub fn logo<'a, M: 'a>(t: &Theme, size: f32, with_name: bool) -> Element<'a, M> {
     let c = t.colors;
     let mark = crate::logo::mark(size);
@@ -738,7 +738,7 @@ pub fn logo<'a, M: 'a>(t: &Theme, size: f32, with_name: bool) -> Element<'a, M> 
     }
     row![
         mark,
-        text("SSHRUST")
+        text("Roselet")
             .size(t.text.xl)
             .font(Font {
                 weight: font::Weight::Bold,
@@ -811,7 +811,7 @@ pub fn danger_box<'a, M: 'a>(t: &Theme, content: impl text::IntoFragment<'a>) ->
 /// Pastille neutre d'une session série : « Série · 9600 8N1 ».
 pub fn serial_pill<'a, M: 'a>(
     t: &Theme,
-    line: &sshrust_core::serial::SerialSettings,
+    line: &roselet_core::serial::SerialSettings,
 ) -> Element<'a, M> {
     let c = t.colors;
     pill(

@@ -47,4 +47,4 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           rustup target add wasm32-unknown-unknown
-          cargo test -p sshrust-plugin --test example -- --ignored
+          cargo test -p roselet-plugin --test example -- --ignored

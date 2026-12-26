@@ -1,4 +1,4 @@
-//! Icônes et courbes dessinées par SSHRUST (`canvas`), dans les couleurs du thème : aucune
+//! Icônes et courbes dessinées par Roselet (`canvas`), dans les couleurs du thème : aucune
 //! image ni police d'icônes. Les plugins ne donnent qu'un nom d'icône (API 0.5).
 //!
 //! Tracés sur une grille de 24 × 24, dans un petit langage : `M x y` et `L x y` (aller,
@@ -10,7 +10,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 use iced::widget::canvas::{self, Canvas, LineCap, LineJoin, Path, Stroke, path};
 use iced::{Color, Degrees, Element, Length, Point, Rectangle, Renderer, Theme, mouse};
-use sshrust_plugin::api::Icon;
+use roselet_plugin::api::Icon;
 
 /// Côté de la grille des tracés.
 const GRID: f32 = 24.0;

@@ -1,11 +1,11 @@
-//! Génère les fichiers d'icône (PNG, plusieurs tailles) à partir du dessin de `logo.rs`, par
+//! Génère les fichiers d'icône (PNG de plusieurs tailles, et un `.ico` pour Windows) à partir du dessin de `logo.rs`, par
 //! fonctions de distance avec anticrénelage.
 //!
-//! `cargo run -p sshrust-app --example icon` → `crates/app/assets/icons/`
+//! `cargo run -p roselet-app --example icon` → `crates/app/assets/icons/`
 
 use std::path::Path;
 
-use sshrust_app::logo::{GRID, Shape, layers};
+use roselet_app::logo::{GRID, Shape, layers};
 
 /// Distance signée à une forme (négative à l'intérieur), en unités de la grille.
 fn distance(shape: Shape, x: f32, y: f32) -> f32 {
@@ -59,6 +59,42 @@ fn write_png(path: &Path, size: u32, rgba: &[u8]) {
     writer.write_image_data(rgba).expect("données PNG");
 }
 
+/// Image `.ico` : lignes de bas en haut en BGRA, puis un masque vide (l'alpha suffit).
+fn ico_bitmap(size: u32, rgba: &[u8]) -> Vec<u8> {
+    let mask = (size.div_ceil(32) * 4 * size) as usize;
+    let mut out = Vec::new();
+    // En-tête BITMAPINFOHEADER ; hauteur doublée, car le masque suit l'image.
+    for v in [40, size, size * 2, 1 | (32 << 16), 0, 0, 0, 0, 0, 0] {
+        out.extend(u32::to_le_bytes(v));
+    }
+    for row in rgba.chunks_exact(size as usize * 4).rev() {
+        for px in row.as_chunks::<4>().0 {
+            out.extend([px[2], px[1], px[0], px[3]]);
+        }
+    }
+    out.resize(out.len() + mask, 0);
+    out
+}
+
+fn write_ico(path: &Path, sizes: &[u32]) {
+    let images: Vec<Vec<u8>> = sizes
+        .iter()
+        .map(|&size| ico_bitmap(size, &render(size)))
+        .collect();
+    let mut out = vec![0, 0, 1, 0, sizes.len() as u8, 0];
+    let mut offset = 6 + 16 * sizes.len();
+    for (&size, image) in sizes.iter().zip(&images) {
+        // 0 veut dire 256.
+        let side = u8::try_from(size).unwrap_or(0);
+        out.extend([side, side, 0, 0, 1, 0, 32, 0]);
+        out.extend((image.len() as u32).to_le_bytes());
+        out.extend((offset as u32).to_le_bytes());
+        offset += image.len();
+    }
+    out.extend(images.concat());
+    std::fs::write(path, out).expect("création du .ico");
+}
+
 fn main() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/icons");
     std::fs::create_dir_all(&dir).expect("dossier des icônes");
@@ -67,4 +103,7 @@ fn main() {
         write_png(&path, size, &render(size));
         println!("{}", path.display());
     }
+    let path = dir.join("roselet.ico");
+    write_ico(&path, &[16, 20, 24, 32, 40, 48, 64, 128, 256]);
+    println!("{}", path.display());
 }

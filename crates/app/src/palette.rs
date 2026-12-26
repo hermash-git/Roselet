@@ -371,7 +371,7 @@ impl App {
     fn snippet_items(&self, only: Option<&[u64]>, items: &mut Vec<Item>) {
         let target = self.palette_target();
         let all = self.store.as_ref().map(|s| s.snippets()).unwrap_or(&[]);
-        let snippets: Vec<&sshrust_core::Snippet> = match only {
+        let snippets: Vec<&roselet_core::Snippet> = match only {
             Some(ids) => ids
                 .iter()
                 .filter_map(|id| all.iter().find(|s| s.id == *id))
@@ -801,7 +801,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use iced::keyboard::{Key, Location, Modifiers, key::Named};
-    use sshrust_core::{Host, HostAuth, HostStore, Snippet};
+    use roselet_core::{Host, HostAuth, HostStore, Snippet};
     use tokio::sync::mpsc::unbounded_channel;
 
     use super::*;
@@ -811,7 +811,7 @@ mod tests {
     fn app() -> App {
         static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "sshrust-palette-{}-{}",
+            "roselet-palette-{}-{}",
             std::process::id(),
             N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));

@@ -7,18 +7,18 @@
 //! `~/sshtest/tools/bin/sudo`, dans le `PATH` des sessions de test) imite son invite sans
 //! écho, ses 3 essais et `sudo -k`. L'image Docker de référence a un vrai sudo.
 //!
-//! `SSHRUST_TEST_FP=SHA256:… cargo test -p sshrust-app --test passwords_docker -- --ignored --nocapture`
+//! `ROSELET_TEST_FP=SHA256:… cargo test -p roselet-app --test passwords_docker -- --ignored --nocapture`
 
 use std::time::Duration;
 
-use sshrust_app::passwords::{cursor_line, encode, proposal};
-use sshrust_app::session_log::{LogSpec, SessionLog};
-use sshrust_app::theme::Theme;
-use sshrust_core::{
+use roselet_app::passwords::{cursor_line, encode, proposal};
+use roselet_app::session_log::{LogSpec, SessionLog};
+use roselet_app::theme::Theme;
+use roselet_core::{
     Auth, Host, HostAuth, HostKeyPolicy, HostStore, Session, SessionPassword, Shell, ShellEvent,
     Target, Zeroizing,
 };
-use sshrust_terminal::{Engine, Screen};
+use roselet_terminal::{Engine, Screen};
 
 /// Mot de passe jetable du serveur de test (et du faux sudo).
 const PASSWORD: &str = "sshrust-test";
@@ -29,10 +29,10 @@ fn target() -> Target {
         port: 2222,
         user: "test".into(),
         host_key: HostKeyPolicy::Fingerprint(
-            std::env::var("SSHRUST_TEST_FP")
+            std::env::var("ROSELET_TEST_FP")
                 .ok()
                 .filter(|fp| !fp.is_empty())
-                .expect("SSHRUST_TEST_FP absente ou vide (voir docker/README.md)"),
+                .expect("ROSELET_TEST_FP absente ou vide (voir docker/README.md)"),
         ),
     }
 }
@@ -110,7 +110,7 @@ fn has(s: &Screen, text: &str) -> bool {
 #[tokio::test]
 #[ignore = "nécessite le serveur SSH de test"]
 async fn sudo_passes_with_a_saved_password_typed_on_demand() {
-    let dir = std::env::temp_dir().join(format!("sshrust-passwords-docker-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("roselet-passwords-docker-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
 
     // Le mot de passe « sudo » de l'hôte, enregistré : son nom et son invite seulement.

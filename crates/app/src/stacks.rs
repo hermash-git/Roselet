@@ -1,21 +1,21 @@
-//! Fichiers qu'un plugin peut ouvrir (permission `docker.files`) : SSHRUST demande lui-même
+//! Fichiers qu'un plugin peut ouvrir (permission `docker.files`) : Roselet demande lui-même
 //! `docker compose ls` et n'accepte que les fichiers compose de la stack et le `.env` de leur
 //! dossier. Une stack arrêtée par `down` quitte cette liste : ses fichiers restent permis
 //! jusqu'à la fin de la connexion, pour pouvoir la corriger et la relancer.
 //!
 //! Une stack créée par un outil qui tourne dans un conteneur (Dockhand, Portainer…) porte un
-//! chemin vu DANS ce conteneur, absent du serveur. SSHRUST demande alors à Docker quel dossier
+//! chemin vu DANS ce conteneur, absent du serveur. Roselet demande alors à Docker quel dossier
 //! du serveur y est monté et utilise le vrai fichier. Un dossier réservé à root (volume Docker)
-//! passe par sudo ; SSHRUST demande le mot de passe s'il en faut un.
+//! passe par sudo ; Roselet demande le mot de passe s'il en faut un.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use sshrust_core::Session;
-use sshrust_core::docker::{DockerError, DockerRoute, Sudo};
-use sshrust_core::docker_cli::{self, ComposeAction};
-use sshrust_core::stack_file::{FileProblem, Probe};
+use roselet_core::Session;
+use roselet_core::docker::{DockerError, DockerRoute, Sudo};
+use roselet_core::docker_cli::{self, ComposeAction};
+use roselet_core::stack_file::{FileProblem, Probe};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use crate::docker_link::{DockerEvent, MAX_REPLY, MAX_SUDO_TRIES, SUDO_WAIT, SudoAnswer};
@@ -24,7 +24,7 @@ use crate::docker_link::{DockerEvent, MAX_REPLY, MAX_SUDO_TRIES, SUDO_WAIT, Sudo
 const MAX_FILES: usize = 32;
 /// Conteneurs essayés au plus pour retrouver un fichier.
 const MAX_MOUNTS: usize = 8;
-/// Liste des conteneurs lue par SSHRUST lui-même (jamais donnée au plugin ici).
+/// Liste des conteneurs lue par Roselet lui-même (jamais donnée au plugin ici).
 const MAX_LIST: usize = 4 * 1024 * 1024;
 /// Après « Annuler », les demandes déjà parties ne reposent pas la question.
 const DECLINED: Duration = Duration::from_secs(5);
@@ -165,7 +165,7 @@ impl Stacks {
     }
 
     /// Retient la réponse de `compose ls --format json` (illisible = ignorée). Les anciens
-    /// chemins d'un projet restent permis : déployer une stack depuis SSHRUST remplace le
+    /// chemins d'un projet restent permis : déployer une stack depuis Roselet remplace le
     /// chemin du conteneur par celui du serveur.
     pub fn learn(&self, json: &[u8]) {
         let Ok(listed) = serde_json::from_slice::<Vec<Listed>>(json) else {

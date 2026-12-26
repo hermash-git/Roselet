@@ -1,6 +1,6 @@
 **English** · [Français](ecrans.md)
 
-# SSHRUST: screen specification
+# Roselet: screen specification
 
 Stack: Rust + iced, 100% Rust, no web and no Tauri.
 Theme: dark by default, teal accent palette, status colours (green, orange, red) reserved for states.
@@ -98,8 +98,8 @@ Goal: the main screen, the one used most.
 
 - Sidebar: a "PLUGINS" group under "SECURITY", always headed by a "Plugins" entry (number of plugins, or "N ↑" when updates are available), then up to two sections per plugin (title from its manifest, in the interface language); also in the command palette.
 - A section opens as a page (whole screen) or as a window over the current page (at most 760 × 600, Escape or "Close"); the plugin chooses the default, the user chooses per section on the Plugins page.
-- Header drawn by SSHRUST that the plugin cannot hide: name · version · green "Official plugin" or orange "Unofficial plugin" pill · section · author · "SSHRUST is not responsible for it" · link to its settings.
-- Below: the page described by the plugin (columns, rows, cards, texts, buttons, fields, switches, lists, tables, log, badges), drawn with the SSHRUST theme. No password field.
+- Header drawn by Roselet that the plugin cannot hide: name · version · green "Official plugin" or orange "Unofficial plugin" pill · section · author · "Roselet is not responsible for it" · link to its settings.
+- Below: the page described by the plugin (columns, rows, cards, texts, buttons, fields, switches, lists, tables, log, badges), drawn with the Roselet theme. No password field.
 - Stopped plugin: the reason (too long, too much memory, crash, invalid answer) and "Restart". Refused request: message on the page.
 - Status bar: "Plugin … · official" or "· unofficial", "· sees no secret".
 
@@ -107,7 +107,7 @@ Goal: the main screen, the one used most.
 
 - Warning (a plugin is someone else’s program, isolated), plugin folder and "Refresh".
 - "Official plugins" [0.4.1]: one card per plugin of the signed official list, even with nothing installed: name and description (signed catalog, in the app's language), green pill, repository, then "Install" (opens the confirmation card below), "Installed" or "Update". Without a verified list: "click Check now".
-- "Install from GitHub": `owner/repository` field → confirmation card **before anything is written**: name, version, origin, signing key, permissions with one switch each, green "official" box or red "unofficial, SSHRUST is not responsible" box.
+- "Install from GitHub": `owner/repository` field → confirmation card **before anything is written**: name, version, origin, signing key, permissions with one switch each, green "official" box or red "unofficial, Roselet is not responsible" box.
 - State of the last check ("Official list #N verified", error) and "Check now".
 - One card per plugin: status, pill, origin and key, "Enabled", one switch per permission, Page / Window per section, "Remove the approval", "Update available: X" + "Update", "Check for an update", "Go back to version …", "Uninstall" (confirmed). A withdrawn version shows a red box and does not run.
 
@@ -117,8 +117,8 @@ Goal: the main screen, the one used most.
 - Top: host choice (hosts where you ticked Docker; the last one is remembered), engine badge "Docker 27.3.1 · API 1.47", a refresh button. Tabs Containers / Images / Volumes / Networks / Stacks. Nothing is asked to Docker before the page is shown.
 - Containers (v0.5): grouped by compose project (then "No project"), each group can be collapsed and says how many run and how many have a problem. Search (name, image, port, project) and filters All / Running / Stopped / Problems (unhealthy, restarting, dead, ended with an error) with their counts. Columns: name and image, state with health and duration, CPU curve and value, memory bar, ports, buttons (Shell, Log, Restart, Stop; or Start, Log, Delete). "Live" reads the list and the usage again about every 5 seconds, only while the page is shown. Tick boxes: a bar gives Start, Restart, Stop, Delete, each with the number of containers it applies to; everything but Start asks for a confirmation. 150 containers drawn at most.
 - A row opens a card in place of the list ("Back to the list"): name, state pill, short id, "Start" or "Stop", "Restart", "Statistics" (one line like `docker stats`), "Delete" in two clicks (red box). Live log below (last 200 lines, then followed; 500 lines kept), "Stop following".
-- Running container card: "Shell" first. SSHRUST asks "Open a shell in “web” on docker?" (plugin name; with sudo, a box says sudo will ask its password in the terminal), then opens a terminal tab "docker · web".
-- Stacks tab (v0.5): table stack · status · files, with Start or Restart on each row. A row opens the stack: status, "Check", "Save", "Save and deploy", then "Restart", "Pull images", "Stop and remove…" (confirmed; volumes and files are kept). One tab per compose file and one for the `.env` (values hidden until "Show and edit"; "Create" if there is none), each with an editor and, beside it, the problems found (line, "Go to line", correction when it is safe), the variables of the file and the deployment options. "Services" lists the containers of the stack; "Deployment" shows the command and its live output, the commands run from SSHRUST on this stack, and when each container was created (Docker keeps no other history). A stack made by a tool in a container shows where its file really is. A file changed on the server since it was opened is never overwritten: the differences are shown and you choose. Leaving or changing host with unsaved changes asks first.
+- Running container card: "Shell" first. Roselet asks "Open a shell in “web” on docker?" (plugin name; with sudo, a box says sudo will ask its password in the terminal), then opens a terminal tab "docker · web".
+- Stacks tab (v0.5): table stack · status · files, with Start or Restart on each row. A row opens the stack: status, "Check", "Save", "Save and deploy", then "Restart", "Pull images", "Stop and remove…" (confirmed; volumes and files are kept). One tab per compose file and one for the `.env` (values hidden until "Show and edit"; "Create" if there is none), each with an editor and, beside it, the problems found (line, "Go to line", correction when it is safe), the variables of the file and the deployment options. "Services" lists the containers of the stack; "Deployment" shows the command and its live output, the commands run from Roselet on this stack, and when each container was created (Docker keeps no other history). A stack made by a tool in a container shows where its file really is. A file changed on the server since it was opened is never overwritten: the differences are shown and you choose. Leaving or changing host with unsaved changes asks first.
 - Images tab (v0.5): search, filters All / Unused / Updates with counts, one row per image (tags, update state, containers using it, size, date). "Check for updates" compares each tag with its registry, only when you ask (60 tags at most). "Pull…" downloads with a progress bar per layer and a Cancel button, one image at a time; afterwards the page names the containers still on the old image. A row opens the card: digest, platform, command, names of the variables (never their values), history of the layers, tags to add or remove. Deleting is off, with the reason, while a container uses the image.
 - Volumes tab (v0.5): size (computed by Docker, may take a while), stack, containers using it, "Create…". "Browse" reads a volume through a temporary container (see `security.md`): folders, sizes, dates, start of a text file.
 - Networks tab (v0.5): driver, subnet, containers with their address, "Create…" (bridge, macvlan, ipvlan, subnet, gateway, internal). The networks Docker provides cannot be deleted.
@@ -129,9 +129,9 @@ Goal: the main screen, the one used most.
 
 - Official plugin developed in `plugins/tailscale/` (its own repository at v0.4.0), read only. One section "Tailscale"; it asks for `tailscale.read`, `hosts.propose` and `hosts.read`. Its sidebar badge says "3 online" (green), "stopped" (orange), "error" or "missing" (red).
 - Top: "Tailscale", badge "N online" or the state, MagicDNS suffix, "Refresh".
-- Filter field (name, address, OS, tag), switch "Offline too" (offline machines hidden by default), "Add to SSHRUST (N)" (machines shown, not this computer, not already in SSHRUST).
-- Table name · status · OS · address (MagicDNS) · IP · tags · last seen · SSHRUST ("yes" when the address is already a host). A row proposes that machine alone.
-- SSHRUST window "Tailscale proposes N hosts": folder, list with names, addresses and tags, "N machines are already in your hosts", Cancel / "Add N hosts". Then a line "N added, M already there."
+- Filter field (name, address, OS, tag), switch "Offline too" (offline machines hidden by default), "Add to Roselet (N)" (machines shown, not this computer, not already in Roselet).
+- Table name · status · OS · address (MagicDNS) · IP · tags · last seen · Roselet ("yes" when the address is already a host). A row proposes that machine alone.
+- Roselet window "Tailscale proposes N hosts": folder, list with names, addresses and tags, "N machines are already in your hosts", Cancel / "Add N hosts". Then a line "N added, M already there."
 - Tailscale missing, daemon not answering or stopped: a box says what to do ("install it", "is the service running?", "tailscale up"), and "Refresh".
 
 ## Cross-cutting

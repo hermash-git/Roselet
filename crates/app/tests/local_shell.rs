@@ -3,19 +3,19 @@
 //! taille, garde `TERM`, le dossier de départ et le code de sortie, écrit le journal sans
 //! séquence ANSI, et fermer l'onglet arrête le shell.
 //!
-//! Tourne aussi en CI (pas de serveur) : `cargo test -p sshrust-app --test local_shell`
+//! Tourne aussi en CI (pas de serveur) : `cargo test -p roselet-app --test local_shell`
 #![cfg(target_os = "linux")]
 
 use std::time::{Duration, Instant};
 
 use iced::futures::StreamExt;
-use sshrust_app::session::{self, Command, Connection, SecretSlot, SessionEvent};
-use sshrust_app::session_log::LogSpec;
-use sshrust_core::CloseReason;
-use sshrust_core::local_shell::LocalSpec;
+use roselet_app::session::{self, Command, Connection, SecretSlot, SessionEvent};
+use roselet_app::session_log::LogSpec;
+use roselet_core::CloseReason;
+use roselet_core::local_shell::LocalSpec;
 
 fn temp_dir(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("sshrust-local-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("roselet-local-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

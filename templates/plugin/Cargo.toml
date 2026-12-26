@@ -1,6 +1,6 @@
 [package]
 # Change the name (any Cargo name; the plugin id is in plugin.toml).
-name = "my-sshrust-plugin"
+name = "my-roselet-plugin"
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
@@ -9,13 +9,13 @@ publish = false
 # This folder is its own workspace (it is copied as the root of a new repository).
 [workspace]
 
-# WebAssembly module loaded by SSHRUST (`rlib` too, for `cargo test` on your machine).
+# WebAssembly module loaded by Roselet (`rlib` too, for `cargo test` on your machine).
 [lib]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# Same tag as the SSHRUST version you target: the SDK and the API change together.
-sshrust-plugin-sdk = { git = "https://github.com/hermash-git/SSHrust", tag = "v0.4.0" }
+# Same tag as the Roselet version you target: the SDK and the API change together.
+roselet-plugin-sdk = { git = "https://github.com/hermash-git/Roselet", tag = "v0.5.0" }
 
 [profile.release]
 opt-level = "s"

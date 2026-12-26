@@ -44,10 +44,51 @@ jobs:
           curl -fsSL -o "$dir/AppRun-x86_64" https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64
           chmod 755 "$dir/AppRun-x86_64"
       - name: Construction des paquets
-        run: cargo packager --release -p sshrust-app --formats ${{ matrix.formats }}
+        run: cargo packager --release -p roselet-app --formats ${{ matrix.formats }}
+      - name: Paquet Debian qui remplace SSHRUST
+        if: runner.os == 'Linux'
+        run: for f in dist/*.deb; do sh scripts/deb-replaces-sshrust.sh "$f"; done
+      # L'application s'appelait SSHRUST jusqu'à la 0.4.2 : installer Roselet doit la remplacer,
+      # pas s'ajouter à côté, et ne jamais toucher à ses données.
+      - name: Essai de mise à jour depuis SSHRUST 0.4.2 (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL -o /tmp/old.deb "https://github.com/${{ github.repository }}/releases/download/v0.4.2/sshrust_0.4.2_amd64.deb"
+          sudo apt-get install -y /tmp/old.deb
+          test -x /usr/bin/sshrust
+          sudo apt-get install -y "$(realpath dist/*.deb)"
+          test -x /usr/bin/roselet
+          test ! -e /usr/bin/sshrust
+      - name: Essai de mise à jour depuis SSHRUST 0.4.2 (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          function Check($ok, $what) { if (-not $ok) { throw "échec : $what" }; Write-Host "ok : $what" }
+          $old = "$env:RUNNER_TEMP\old-setup.exe"
+          Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/v0.4.2/sshrust_0.4.2_x64-setup.exe" -OutFile $old
+          Start-Process $old "/S" -Wait
+          $uninstall = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall"
+          Check (Test-Path "$env:LOCALAPPDATA\SSHRUST\sshrust.exe") "SSHRUST 0.4.2 installé"
+          $data = "$env:APPDATA\sshrust\config"
+          New-Item -ItemType Directory -Force $data | Out-Null
+          Set-Content "$data\hosts.toml" "# essai"
+          $new = (Get-ChildItem dist\*-setup.exe | Select-Object -First 1).FullName
+          Start-Process $new "/S" -Wait
+          $exe = "$env:LOCALAPPDATA\Roselet\roselet.exe"
+          Check (Test-Path $exe) "Roselet installé"
+          Check (Test-Path "$uninstall\Roselet") "Roselet dans la liste des programmes"
+          Check (-not (Test-Path "$uninstall\SSHRUST")) "SSHRUST retiré de la liste des programmes"
+          Check (-not (Test-Path "$env:LOCALAPPDATA\SSHRUST")) "dossier du programme SSHRUST retiré"
+          Check (Test-Path "$data\hosts.toml") "données de SSHRUST gardées"
+          Check ((Get-Item $exe).VersionInfo.ProductName -eq "Roselet") "nom dans le .exe"
+          Add-Type -AssemblyName System.Drawing
+          $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($exe).ToBitmap()
+          $pixel = $icon.GetPixel($icon.Width / 2, 2)
+          Write-Host "icône : $($icon.Width) px, pixel du haut $pixel"
       - uses: actions/upload-artifact@v7
         with:
-          name: sshrust-${{ runner.os }}
+          name: roselet-${{ runner.os }}
           path: |
             dist/*.AppImage
             dist/*.deb
@@ -82,7 +123,7 @@ jobs:
           ls -l dist
       - uses: actions/upload-artifact@v7
         with:
-          name: sshrust-signatures
+          name: roselet-signatures
           path: dist/*.minisig
           if-no-files-found: error
       - name: Release (tag)

@@ -1,12 +1,12 @@
 //! Tests de bout en bout contre le serveur Docker local (`docker/compose.yml`).
 //!
 //! Ignorés par défaut. Lancement :
-//! `SSHRUST_TEST_FP=SHA256:… cargo test -p sshrust-core --test docker -- --ignored`
+//! `ROSELET_TEST_FP=SHA256:… cargo test -p roselet-core --test docker -- --ignored`
 
 use std::path::PathBuf;
 use std::time::Duration;
 
-use sshrust_core::{
+use roselet_core::{
     Auth, CloseReason, Error, HostKeyPolicy, KnownHosts, Session, ShellEvent, Target, Zeroizing,
     key_needs_passphrase, probe_fingerprint, probe_host_key,
 };
@@ -15,10 +15,10 @@ const PASSWORD: &str = "sshrust-test";
 const KEY_PASSPHRASE: &str = "sshrust-key-pass";
 
 fn fingerprint() -> String {
-    std::env::var("SSHRUST_TEST_FP")
+    std::env::var("ROSELET_TEST_FP")
         .ok()
         .filter(|fp| !fp.is_empty())
-        .expect("SSHRUST_TEST_FP absente ou vide : y mettre l'empreinte du conteneur (voir docker/README.md)")
+        .expect("ROSELET_TEST_FP absente ou vide : y mettre l'empreinte du conteneur (voir docker/README.md)")
 }
 
 fn target() -> Target {
@@ -233,7 +233,7 @@ async fn detects_encrypted_test_key() {
 
 /// Dossier temporaire unique pour les fichiers known_hosts de test.
 fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("sshrust-kh-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("roselet-kh-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
@@ -381,11 +381,11 @@ async fn agent_authentication_with_real_ssh_agent() {
     // Agent vide : erreur claire, sans connexion au serveur.
     let err = Session::connect(&target(), &auth).await.err().unwrap();
     assert!(
-        matches!(&err, Error::Agent(sshrust_core::AgentProblem::Empty)),
+        matches!(&err, Error::Agent(roselet_core::AgentProblem::Empty)),
         "{err}"
     );
 
-    // Clé chargée dans l'agent : la session s'ouvre sans passphrase côté SSHRUST.
+    // Clé chargée dans l'agent : la session s'ouvre sans passphrase côté Roselet.
     agent.add_test_key(&dir);
     let (out, exit) = run_shell(&auth, (80, 24), None, "whoami; exit 4\n").await;
     assert!(out.contains("test"), "sortie : {out}");

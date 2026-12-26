@@ -1,5 +1,5 @@
 //! Journal de session (étape 20) : la sortie d'une session terminal écrite en texte brut
-//! (voir [`sshrust_terminal::LogText`]), désactivé par défaut.
+//! (voir [`roselet_terminal::LogText`]), désactivé par défaut.
 //!
 //! L'écriture se fait dans un fil dédié : la tâche SSH lui passe une copie des octets par
 //! une file BORNÉE en octets ([`MAX_PENDING`]), sans jamais attendre. Si le disque ne suit pas, les octets en trop sont
@@ -16,8 +16,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use sshrust_core::Host;
-use sshrust_terminal::LogText;
+use roselet_core::Host;
+use roselet_terminal::LogText;
 
 use crate::settings::Settings;
 
@@ -49,12 +49,12 @@ pub struct LogSpec {
     pub lost: String,
 }
 
-/// Dossier par défaut : `Documents/SSHRUST/logs` (ou `~/Documents/…` sans dossier connu).
+/// Dossier par défaut : `Documents/Roselet/logs` (ou `~/Documents/…` sans dossier connu).
 pub fn default_dir(home: &Path) -> PathBuf {
     directories::UserDirs::new()
         .and_then(|d| d.document_dir().map(Path::to_path_buf))
         .unwrap_or_else(|| home.join("Documents"))
-        .join("SSHRUST")
+        .join("Roselet")
         .join("logs")
 }
 
@@ -183,7 +183,7 @@ impl SessionLog {
         let pending = Arc::new(AtomicU64::new(0));
         let mut writer = Writer::new(spec, lost.clone(), pending.clone())?;
         let thread = std::thread::Builder::new()
-            .name("sshrust-log".into())
+            .name("roselet-log".into())
             .spawn(move || {
                 // Disque plein ou fichier retiré : le journal s'arrête, la session continue
                 // (les octets suivants sont comptés comme perdus).
@@ -335,7 +335,7 @@ mod tests {
     fn temp_dir() -> PathBuf {
         static N: AtomicU64 = AtomicU64::new(0);
         std::env::temp_dir().join(format!(
-            "sshrust-log-{}-{}",
+            "roselet-log-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ))

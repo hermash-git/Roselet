@@ -7,11 +7,11 @@ Build and install (Linux; on macOS and Windows the data folder differs, see the 
 
 ```sh
 rustup target add wasm32-unknown-unknown
-cargo build -p sshrust-plugin-hello --release --target wasm32-unknown-unknown
-mkdir -p ~/.local/share/sshrust/plugins/hello
-cp examples/plugin-hello/plugin.toml ~/.local/share/sshrust/plugins/hello/
-cp target/wasm32-unknown-unknown/release/sshrust_plugin_hello.wasm \
-   ~/.local/share/sshrust/plugins/hello/plugin.wasm
+cargo build -p roselet-plugin-hello --release --target wasm32-unknown-unknown
+mkdir -p ~/.local/share/roselet/plugins/hello
+cp examples/plugin-hello/plugin.toml ~/.local/share/roselet/plugins/hello/
+cp target/wasm32-unknown-unknown/release/roselet_plugin_hello.wasm \
+   ~/.local/share/roselet/plugins/hello/plugin.wasm
 ```
 
 Then open the Plugins page, review the permissions and allow the plugin: a “Hello” section

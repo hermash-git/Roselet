@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 use iced::widget::{Space, column, container, pick_list, row, scrollable, text};
 use iced::{Alignment, Element, Length, Task};
-use sshrust_core::known_hosts::{self, HostKeyStatus};
-use sshrust_core::{
+use roselet_core::known_hosts::{self, HostKeyStatus};
+use roselet_core::{
     Folder, HighlightColor, HighlightRule, Host, HostAuth, KnownHosts, Protocol, PublicKey,
     Zeroizing, normalize_folder,
     serial::{self, FlowControl, Parity, SerialSettings},
@@ -161,7 +161,7 @@ pub struct HostForm {
     original: Option<(String, u16, Option<String>)>,
     last_connected: Option<u64>,
     /// Tunnels de l'hôte, gardés tels quels (ils se règlent dans la page Tunnels).
-    tunnels: Vec<sshrust_core::TunnelSpec>,
+    tunnels: Vec<roselet_core::TunnelSpec>,
     /// Rebond (`ProxyJump`) : identifiant d'un autre hôte enregistré.
     pub jump: Option<u64>,
     /// Rebonds possibles (hôtes enregistrés qui ne créent pas de boucle), remplis par l'app.
@@ -173,10 +173,10 @@ pub struct HostForm {
     pub buttons: Vec<u64>,
     pub snippet_choices: Vec<SnippetChoice>,
     /// Actions à la connexion et action en cours de saisie.
-    pub actions: Vec<sshrust_core::LogonAction>,
+    pub actions: Vec<roselet_core::LogonAction>,
     /// Mots de passe à la demande (sans secret) ; les secrets saisis attendent l’enregistrement
     /// dans `password_secrets`, alignés sur cette liste.
-    pub passwords: Vec<sshrust_core::SessionPassword>,
+    pub passwords: Vec<roselet_core::SessionPassword>,
     pub password_secrets: Vec<Option<Zeroizing<String>>>,
     pub password_draft: PasswordDraft,
     /// Identifiants dont le secret est dans le trousseau (affichage), remplis par l'app.
@@ -651,7 +651,7 @@ impl HostForm {
                 self.probe = Probe::Running;
                 return FormAction::Run(Task::perform(
                     async move {
-                        sshrust_core::probe_host_key(&address, port)
+                        roselet_core::probe_host_key(&address, port)
                             .await
                             .map(|key| (address, port, key))
                             .map_err(|e| crate::errors::core(&e))
@@ -1567,7 +1567,7 @@ mod tests {
         use std::sync::atomic::{AtomicU32, Ordering};
         static N: AtomicU32 = AtomicU32::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "sshrust-form-{}-{}",
+            "roselet-form-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ));
@@ -1614,7 +1614,7 @@ mod tests {
     /// les réglages de la ligne sont enregistrés avec l'hôte.
     #[test]
     fn serial_hosts_keep_the_port_name_and_line_settings() {
-        use sshrust_core::serial::{FlowControl, Parity, SerialSettings};
+        use roselet_core::serial::{FlowControl, Parity, SerialSettings};
         let mut f = HostForm::new("/home/u".into(), "u", known_hosts());
         f.name = "Console".into();
         f.user.clear();

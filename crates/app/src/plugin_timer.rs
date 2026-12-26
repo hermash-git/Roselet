@@ -4,7 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use sshrust_plugin::api::Event;
+use roselet_plugin::api::Event;
 
 use crate::app::App;
 use crate::plugins::Run;

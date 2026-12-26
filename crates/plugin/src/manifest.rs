@@ -1,16 +1,16 @@
 //! Manifeste d'un plugin (`plugin.toml`) et ses règles.
 
+use roselet_plugin_api::{Permission, SUPPORTED_APIS};
 use serde::{Deserialize, Serialize};
-use sshrust_plugin_api::{Permission, SUPPORTED_APIS};
 
 /// Sections de la barre latérale par plugin, au plus.
 pub const MAX_SECTIONS: usize = 2;
 /// Longueur maximale d'un titre de section ou d'un nom de plugin (caractères).
 pub const MAX_TITLE: usize = 32;
 
-/// Noms qu'aucun plugin ne peut prendre (pages et mots de SSHRUST, en français et en
+/// Noms qu'aucun plugin ne peut prendre (pages et mots de Roselet, en français et en
 /// anglais), comparés sans casse ni accents : un plugin ne doit pas se faire passer pour une
-/// partie de SSHRUST.
+/// partie de Roselet.
 pub const RESERVED: &[&str] = &[
     "roselet",
     "sshrust",
@@ -114,14 +114,14 @@ pub enum ManifestError {
     Id(String),
     #[error("invalid version {0:?} (expected x.y.z)")]
     Version(String),
-    #[error("plugin API {found:?} is not supported (this SSHRUST supports {supported:?})")]
+    #[error("plugin API {found:?} is not supported (this Roselet supports {supported:?})")]
     Api { found: String, supported: String },
     /// Écrit pour une version suivante de l'API (permissions inconnues comprises).
-    #[error("this plugin needs a newer SSHRUST (plugin API {0:?})")]
+    #[error("this plugin needs a newer Roselet (plugin API {0:?})")]
     NewerApi(String),
     #[error("invalid name {0:?} (1 to 32 characters)")]
     Name(String),
-    #[error("{0:?} is a name reserved for SSHRUST")]
+    #[error("{0:?} is a name reserved for Roselet")]
     Reserved(String),
     #[error("too many sections ({0}, at most 2)")]
     TooManySections(usize),
@@ -180,7 +180,7 @@ fn is_newer_api(api: &str) -> bool {
         let (major, minor) = text.split_once('.')?;
         Some((major.parse().ok()?, minor.parse().ok()?))
     };
-    number(api) > number(sshrust_plugin_api::API)
+    number(api) > number(roselet_plugin_api::API)
 }
 
 fn is_title(text: &str) -> bool {
@@ -356,7 +356,7 @@ title = { fr = "Bonjour", en = "Hello" }
     }
 
     #[test]
-    fn sshrust_names_are_reserved_whatever_the_case_or_accents() {
+    fn roselet_names_are_reserved_whatever_the_case_or_accents() {
         for name in [
             "Trousseau",
             "KEYCHAIN",

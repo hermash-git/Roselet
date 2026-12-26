@@ -4,13 +4,13 @@
 //! 2 lignes en 900 px : 40 → 38, voir `grid_leaves_room_for_bars_and_padding`).
 //! Le routage du clic vers la seule session affichée est testé dans `buttons::tests`.
 //!
-//! `SSHRUST_TEST_FP=SHA256:… cargo test -p sshrust-app --test buttons_docker -- --ignored --nocapture`
+//! `ROSELET_TEST_FP=SHA256:… cargo test -p roselet-app --test buttons_docker -- --ignored --nocapture`
 
 use std::time::Duration;
 
-use sshrust_app::theme::Theme;
-use sshrust_core::{Auth, HostKeyPolicy, Session, Shell, ShellEvent, Target, Zeroizing};
-use sshrust_terminal::{Engine, Screen, encode_snippet};
+use roselet_app::theme::Theme;
+use roselet_core::{Auth, HostKeyPolicy, Session, Shell, ShellEvent, Target, Zeroizing};
+use roselet_terminal::{Engine, Screen, encode_snippet};
 
 const COLS: usize = 100;
 /// Hauteur avec la barre, puis sans.
@@ -23,10 +23,10 @@ fn target() -> Target {
         port: 2222,
         user: "test".into(),
         host_key: HostKeyPolicy::Fingerprint(
-            std::env::var("SSHRUST_TEST_FP")
+            std::env::var("ROSELET_TEST_FP")
                 .ok()
                 .filter(|fp| !fp.is_empty())
-                .expect("SSHRUST_TEST_FP absente ou vide (voir docker/README.md)"),
+                .expect("ROSELET_TEST_FP absente ou vide (voir docker/README.md)"),
         ),
     }
 }

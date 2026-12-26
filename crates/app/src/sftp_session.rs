@@ -11,8 +11,8 @@ use std::time::Duration;
 use iced::Subscription;
 use iced::futures::channel::mpsc::Sender;
 use iced::futures::{SinkExt, Stream};
-use sshrust_core::sftp::{existing_local, plan_upload};
-use sshrust_core::{BatchProgress, BatchSummary, CancelFlag, Entry};
+use roselet_core::sftp::{existing_local, plan_upload};
+use roselet_core::{BatchProgress, BatchSummary, CancelFlag, Entry};
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use crate::session::{self, Connection, SecretSlot, TabId};
@@ -94,9 +94,9 @@ fn stream(
 }
 
 type TransferFuture<'a> =
-    Pin<Box<dyn Future<Output = sshrust_core::Result<BatchSummary>> + Send + 'a>>;
+    Pin<Box<dyn Future<Output = roselet_core::Result<BatchSummary>> + Send + 'a>>;
 
-// `sshrust_core::Error` dépasse 128 octets sous Windows (types réseau plus gros) : une seule
+// `roselet_core::Error` dépasse 128 octets sous Windows (types réseau plus gros) : une seule
 // erreur par session, en fin de connexion, donc aucun coût mesurable à ne pas l'encapsuler.
 #[allow(clippy::result_large_err)]
 async fn run(
@@ -104,7 +104,7 @@ async fn run(
     connection: &Connection,
     secret: &SecretSlot,
     output: &mut Sender<(TabId, SftpEvent)>,
-) -> sshrust_core::Result<()> {
+) -> roselet_core::Result<()> {
     let session = session::open(connection, secret).await?;
     let sftp = session.open_sftp().await?;
     let home = sftp.home().await?;
@@ -196,7 +196,7 @@ async fn run(
                                 })
                                 .await
                                 .map_err(|e| {
-                                    sshrust_core::Error::sftp(sshrust_core::SftpProblem::Other(
+                                    roselet_core::Error::sftp(roselet_core::SftpProblem::Other(
                                         e.to_string(),
                                     ))
                                 })??;

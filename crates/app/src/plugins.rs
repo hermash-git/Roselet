@@ -1,7 +1,7 @@
 //! Plugins dans l'app (étape 27a-2) : plugins trouvés sur le disque, accords, un fil par
 //! plugin accordé et activé (abonnement iced), sections dans la barre latérale.
 //!
-//! Le moteur (`sshrust-plugin`) ne connaît pas l'interface : ici, ses messages deviennent des
+//! Le moteur (`roselet-plugin`) ne connaît pas l'interface : ici, ses messages deviennent des
 //! `Message` et les gestes de l'utilisateur des événements pour le plugin.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
@@ -11,12 +11,12 @@ use std::sync::{Arc, Mutex};
 
 use iced::futures::{SinkExt, Stream};
 use iced::{Subscription, Task};
-use sshrust_core::{Host, Protocol};
-use sshrust_plugin::api::{Badge, Event, HostInfo, Permission, Tailnet, UiEvent, View};
-use sshrust_plugin::official::{Catalog, Listing, OfficialList};
-use sshrust_plugin::package::{self, Repo, Verified};
-use sshrust_plugin::runtime::FUEL_PER_EVENT;
-use sshrust_plugin::{
+use roselet_core::{Host, Protocol};
+use roselet_plugin::api::{Badge, Event, HostInfo, Permission, Tailnet, UiEvent, View};
+use roselet_plugin::official::{Catalog, Listing, OfficialList};
+use roselet_plugin::package::{self, Repo, Verified};
+use roselet_plugin::runtime::FUEL_PER_EVENT;
+use roselet_plugin::{
     Approvals, Found, Installed, Output, SectionDisplay, SharedHosts, Start, Status, Storage,
     Worker,
 };
@@ -196,21 +196,21 @@ pub enum PluginEvent {
 impl PluginsState {
     /// Dossiers de l'application : plugins dans `<data>/plugins`, leurs données dans
     /// `<data>/plugin-data` (`data` : voir `app_dirs`), accords dans `plugins.toml` à côté de
-    /// `hosts.toml`. `SSHRUST_PLUGINS_DIR` et `SSHRUST_PLUGIN_DATA_DIR` permettent d'autres
+    /// `hosts.toml`. `ROSELET_PLUGINS_DIR` et `ROSELET_PLUGIN_DATA_DIR` permettent d'autres
     /// dossiers pour les essais.
     pub fn detect(paths: Option<&crate::storage::Paths>, data: Option<&Path>) -> Self {
         let (Some(paths), Some(data)) = (paths, data) else {
             return Self::empty();
         };
         let var =
-            |name: &str, default: PathBuf| std::env::var_os(name).map_or(default, PathBuf::from);
+            |name: &str, default: PathBuf| crate::env::var_os(name).map_or(default, PathBuf::from);
         let approvals = paths
             .hosts_file
             .parent()
             .map_or_else(|| PathBuf::from("plugins.toml"), |d| d.join("plugins.toml"));
         Self::load(
-            &var("SSHRUST_PLUGINS_DIR", data.join("plugins")),
-            &var("SSHRUST_PLUGIN_DATA_DIR", data.join("plugin-data")),
+            &var("ROSELET_PLUGINS_DIR", data.join("plugins")),
+            &var("ROSELET_PLUGIN_DATA_DIR", data.join("plugin-data")),
             &approvals,
         )
     }
@@ -255,11 +255,11 @@ impl PluginsState {
         self.official = self
             .official_key
             .as_deref()
-            .and_then(|key| sshrust_plugin::official::load_cached(&self.dir, key));
+            .and_then(|key| roselet_plugin::official::load_cached(&self.dir, key));
         self.catalog = self
             .official_key
             .as_deref()
-            .and_then(|key| sshrust_plugin::official::load_cached_catalog(&self.dir, key));
+            .and_then(|key| roselet_plugin::official::load_cached_catalog(&self.dir, key));
     }
 
     /// Retient une liste plus récente (ou la même) : gardée sur le disque, puis les plugins
@@ -269,13 +269,13 @@ impl PluginsState {
             .list
             .not_older_than(self.official.as_ref())
             .map_err(|e| crate::errors::official(&e))?;
-        sshrust_plugin::official::save_cached(&self.dir, &fetched.text, &fetched.signature)
+        roselet_plugin::official::save_cached(&self.dir, &fetched.text, &fetched.signature)
             .map_err(|e| t!("plugins-save-failed", error = e.to_string()))?;
         self.official = Some(fetched.list.clone());
         if let Some((catalog, text, signature)) = &fetched.catalog {
             // Le catalogue n’est qu’une présentation : s’il ne s’enregistre pas, il sert quand
             // même pour cette fois.
-            let _ = sshrust_plugin::official::save_cached_catalog(&self.dir, text, signature);
+            let _ = roselet_plugin::official::save_cached_catalog(&self.dir, text, signature);
             self.catalog = Some(catalog.clone());
         }
         for index in 0..self.entries.len() {
@@ -354,7 +354,7 @@ impl PluginsState {
         }
         self.approvals = Approvals::load(&self.approvals_file)
             .map_err(|e| t!("plugins-approvals-unreadable", error = e));
-        for found in sshrust_plugin::scan(&self.dir) {
+        for found in roselet_plugin::scan(&self.dir) {
             match found {
                 Ok(found) => self.entries.push(Entry {
                     previous: package::previous_version(&found.dir),
@@ -461,7 +461,7 @@ impl PluginsState {
         Ok(())
     }
 
-    pub fn page(&self, page: PluginPage) -> Option<(&Entry, &sshrust_plugin::manifest::Section)> {
+    pub fn page(&self, page: PluginPage) -> Option<(&Entry, &roselet_plugin::manifest::Section)> {
         let entry = self.entries.get(usize::from(page.entry))?;
         let section = entry
             .found
@@ -1227,7 +1227,7 @@ impl App {
             }
             _ => None,
         };
-        // Page du plugin affichée, sans fenêtre de SSHRUST par-dessus.
+        // Page du plugin affichée, sans fenêtre de Roselet par-dessus.
         let free = current.is_some()
             && self.modal.is_none()
             && self.palette.is_none()
@@ -1298,14 +1298,14 @@ impl App {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use sshrust_plugin::discovery::{MANIFEST_FILE, MODULE_FILE};
+    use roselet_plugin::discovery::{MANIFEST_FILE, MODULE_FILE};
 
     pub(crate) fn temp_dir() -> PathBuf {
         use std::sync::atomic::{AtomicU32, Ordering};
         static COUNTER: AtomicU32 = AtomicU32::new(0);
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         let dir =
-            std::env::temp_dir().join(format!("sshrust-app-plugins-{}-{n}", std::process::id()));
+            std::env::temp_dir().join(format!("roselet-app-plugins-{}-{n}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -1410,7 +1410,7 @@ pub(crate) mod tests {
 
     #[test]
     fn approving_in_the_settings_adds_the_section_and_its_page() {
-        use sshrust_plugin::api::{ButtonStyle, TableRow, TextStyle, Tone};
+        use roselet_plugin::api::{ButtonStyle, TableRow, TextStyle, Tone};
         let root = temp_dir();
         let mut app = App::with(None, crate::settings::Settings::default(), None);
         app.plugins = install(&root, "\"hosts.read\", \"storage\"");
@@ -1617,7 +1617,7 @@ pub(crate) mod tests {
             address: "10.0.0.3".into(),
             port: 2222,
             user: "admin".into(),
-            auth: sshrust_core::HostAuth::Key {
+            auth: roselet_core::HostAuth::Key {
                 path: "/home/me/.ssh/id_ed25519".into(),
             },
             group: Some("Prod/Paris".into()),
@@ -1695,7 +1695,7 @@ pub(crate) mod tests {
         files: &Mutex<HashMap<String, Vec<u8>>>,
         base: &str,
         version: &str,
-        key: &sshrust_plugin::test_sign::TestKey,
+        key: &roselet_plugin::test_sign::TestKey,
         wasm: &[u8],
     ) {
         let manifest = format!(
@@ -1746,7 +1746,7 @@ pub(crate) mod tests {
         files: &Mutex<HashMap<String, Vec<u8>>>,
         base: &str,
         list: &str,
-        key: &sshrust_plugin::test_sign::TestKey,
+        key: &roselet_plugin::test_sign::TestKey,
     ) {
         let mut files = files.lock().unwrap();
         files.insert("dl/official.toml".into(), list.as_bytes().to_vec());
@@ -1770,7 +1770,7 @@ pub(crate) mod tests {
         files: &Mutex<HashMap<String, Vec<u8>>>,
         base: &str,
         catalog: &str,
-        key: &sshrust_plugin::test_sign::TestKey,
+        key: &roselet_plugin::test_sign::TestKey,
         signed_as: &str,
     ) {
         let mut files = files.lock().unwrap();
@@ -1796,7 +1796,7 @@ pub(crate) mod tests {
     #[test]
     fn official_plugins_are_offered_with_their_catalog_and_install_in_one_click() {
         use crate::plugin_install::check_all_from;
-        use sshrust_plugin::test_sign::TestKey;
+        use roselet_plugin::test_sign::TestKey;
         let root = temp_dir();
         let mut app = App::with(None, crate::settings::Settings::default(), None);
         let plugins_dir = root.join("plugins");
@@ -1851,7 +1851,7 @@ pub(crate) mod tests {
     #[test]
     fn official_plugins_are_listed_signed_reserved_revoked_and_updated() {
         use crate::plugin_install::{check_all_from, fetch_from};
-        use sshrust_plugin::test_sign::TestKey;
+        use roselet_plugin::test_sign::TestKey;
         let root = temp_dir();
         let plugins_dir = root.join("plugins");
         let mut app = App::with(None, crate::settings::Settings::default(), None);
@@ -1946,7 +1946,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_plugin_from_github_is_installed_updated_rolled_back_and_uninstalled() {
-        use sshrust_plugin::test_sign::TestKey;
+        use roselet_plugin::test_sign::TestKey;
         let root = temp_dir();
         let plugins_dir = root.join("plugins");
         let mut app = App::with(None, crate::settings::Settings::default(), None);

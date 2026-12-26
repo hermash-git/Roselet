@@ -3,7 +3,7 @@
 //!
 //! Nothing a plugin gives reaches a shell unchecked: names are checked against a strict
 //! pattern, paths must be absolute without control characters, and every argument is quoted
-//! by SSHRUST.
+//! by Roselet.
 
 use std::time::Duration;
 
@@ -221,8 +221,8 @@ fn hide(out: &mut Vec<u8>, password: &str) {
 }
 
 /// Command of a "shell in the container" tab: bash if the container has it, else sh. When the
-/// host reaches Docker through `sudo` (`sudo` true), plain `sudo`: it asks its password IN the terminal (SSHRUST's password bar
-/// can type it), never on SSHRUST's behalf.
+/// host reaches Docker through `sudo` (`sudo` true), plain `sudo`: it asks its password IN the terminal (Roselet's password bar
+/// can type it), never on Roselet's behalf.
 pub fn shell_command(sudo: bool, container: &str) -> Result<String, DockerError> {
     if !is_container_name(container) {
         return Err(DockerError::Invalid("invalid container name"));

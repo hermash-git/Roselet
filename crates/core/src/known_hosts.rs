@@ -1,10 +1,10 @@
 //! Clés d'hôtes connues (format OpenSSH `known_hosts`).
 //!
-//! SSHRUST écrit dans SON fichier ; d'autres fichiers (typiquement `~/.ssh/known_hosts`) sont
+//! Roselet écrit dans SON fichier ; d'autres fichiers (typiquement `~/.ssh/known_hosts`) sont
 //! consultés en LECTURE SEULE. Règles, plus strictes que la simple recherche de russh :
 //! - une clé enregistrée du même type mais différente, dans N'IMPORTE QUEL fichier, donne
 //!   [`HostKeyStatus::Changed`] (connexion bloquée), même si un autre fichier la connaît ;
-//! - seule exception : une clé approuvée dans le fichier de SSHRUST fait foi pour l'hôte (elle
+//! - seule exception : une clé approuvée dans le fichier de Roselet fait foi pour l'hôte (elle
 //!   y a été écrite par une décision explicite de l'utilisateur, par exemple un remplacement
 //!   après avoir retapé le nom de l'hôte) ; les fichiers en lecture seule ne sont alors pas lus ;
 //! - une clé inconnue alors que l'hôte est connu avec d'autres types de clé est signalée
@@ -37,7 +37,7 @@ pub struct KnownHosts {
 }
 
 impl KnownHosts {
-    /// `own` : fichier de SSHRUST (lu et complété) ; `read_only` : fichiers seulement lus.
+    /// `own` : fichier de Roselet (lu et complété) ; `read_only` : fichiers seulement lus.
     pub fn new(own: impl Into<PathBuf>, read_only: Vec<PathBuf>) -> Self {
         Self {
             own: own.into(),
@@ -76,7 +76,7 @@ impl KnownHosts {
                     });
                 }
             }
-            // Le fichier de SSHRUST est lu en premier : une clé qu'il approuve fait foi.
+            // Le fichier de Roselet est lu en premier : une clé qu'il approuve fait foi.
             if known && file == &self.own {
                 return Ok(HostKeyStatus::Known);
             }
@@ -88,7 +88,7 @@ impl KnownHosts {
         })
     }
 
-    /// Ajoute la clé au fichier de SSHRUST (jamais aux fichiers en lecture seule).
+    /// Ajoute la clé au fichier de Roselet (jamais aux fichiers en lecture seule).
     pub fn learn(&self, host: &str, port: u16, key: &PublicKey) -> Result<()> {
         russh::keys::known_hosts::learn_known_hosts_path(host, port, key, &self.own).map_err(
             |source| Error::KnownHosts {
@@ -100,12 +100,12 @@ impl KnownHosts {
 }
 
 impl KnownHosts {
-    /// Remplace la clé enregistrée pour `host:port` dans le fichier de SSHRUST (action
+    /// Remplace la clé enregistrée pour `host:port` dans le fichier de Roselet (action
     /// volontaire après une clé modifiée) : retire les entrées de cet hôte, garde une copie
     /// `<fichier>.old` comme `ssh-keygen -R`, puis enregistre `key`.
     ///
     /// Ne touche JAMAIS aux fichiers en lecture seule : si l'ancienne clé s'y trouve, elle y
-    /// reste, mais la clé de SSHRUST fait désormais foi pour cet hôte. Seules les entrées en clair sont retirées (SSHRUST
+    /// reste, mais la clé de Roselet fait désormais foi pour cet hôte. Seules les entrées en clair sont retirées (Roselet
     /// n'écrit pas de noms hachés).
     pub fn replace(&self, host: &str, port: u16, key: &PublicKey) -> Result<()> {
         let io = |source| Error::KnownHosts {
@@ -176,7 +176,7 @@ mod tests {
         russh::keys::parse_public_key_base64(b64).unwrap()
     }
 
-    /// Dossier avec le fichier de SSHRUST (`own`) et un fichier « OpenSSH » en lecture seule.
+    /// Dossier avec le fichier de Roselet (`own`) et un fichier « OpenSSH » en lecture seule.
     fn setup(own: &str, openssh: &str) -> (KnownHosts, PathBuf, PathBuf) {
         let dir = temp_dir();
         std::fs::create_dir_all(&dir).unwrap();
@@ -225,14 +225,14 @@ mod tests {
 
     #[test]
     fn own_approval_wins_over_read_only_files() {
-        // Approuvée dans SSHRUST (décision explicite), OpenSSH garde une autre clé : SSHRUST
+        // Approuvée dans Roselet (décision explicite), OpenSSH garde une autre clé : Roselet
         // fait foi pour cet hôte.
         let (kh, own, _) = setup(
             &format!("srv ssh-ed25519 {ED}\n"),
             &format!("srv ssh-ed25519 {ED_OTHER}\n"),
         );
         assert_eq!(kh.check("srv", 22, &key(ED)).unwrap(), HostKeyStatus::Known);
-        // La clé d'OpenSSH, elle, est refusée : celle de SSHRUST est différente.
+        // La clé d'OpenSSH, elle, est refusée : celle de Roselet est différente.
         assert_eq!(
             kh.check("srv", 22, &key(ED_OTHER)).unwrap(),
             HostKeyStatus::Changed {
@@ -244,7 +244,7 @@ mod tests {
 
     #[test]
     fn known_in_read_only_does_not_hide_a_change_elsewhere() {
-        // Connue d'un fichier en lecture seule mais pas de SSHRUST : un autre fichier en
+        // Connue d'un fichier en lecture seule mais pas de Roselet : un autre fichier en
         // lecture seule qui connaît une autre clé bloque toujours.
         let dir = temp_dir();
         std::fs::create_dir_all(&dir).unwrap();
@@ -345,7 +345,7 @@ mod tests {
         let (kh, _, openssh) = setup("", &openssh_lines);
         kh.replace("srv", 22, &key(ED)).unwrap();
         assert_eq!(std::fs::read_to_string(&openssh).unwrap(), openssh_lines);
-        // L'ancienne clé reste chez OpenSSH, mais la clé remplacée dans SSHRUST fait foi.
+        // L'ancienne clé reste chez OpenSSH, mais la clé remplacée dans Roselet fait foi.
         assert_eq!(kh.check("srv", 22, &key(ED)).unwrap(), HostKeyStatus::Known);
     }
 

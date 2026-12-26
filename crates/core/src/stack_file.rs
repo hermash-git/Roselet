@@ -82,7 +82,7 @@ const DAMAGED: u32 = 51;
 
 /// First line of the input of [`WRITE`]. If `sudo` did not read its password (a rule without
 /// password for this command), the script gets it instead and stops: it never lands in a file.
-const MARK: &str = "sshrust-file";
+const MARK: &str = "roselet-file";
 
 // The scripts hold no quote `'`, backslash nor `!`: they stay one argument in any login shell.
 macro_rules! find {
@@ -138,7 +138,7 @@ impl Session {
         args: &[&str],
         input: &[u8],
     ) -> Result<(CliOutput, bool), DockerError> {
-        let words: Vec<String> = ["-c", script, "sshrust"]
+        let words: Vec<String> = ["-c", script, "roselet"]
             .iter()
             .chain(args)
             .map(|w| (*w).to_owned())

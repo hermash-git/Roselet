@@ -4,7 +4,7 @@
 //! Then the same API through `docker system dial-stdio` (fake `docker` and fake `sudo` of the
 //! test server, see `docker/docker/fake-docker`), with and without sudo.
 //!
-//! `SSHRUST_TEST_FP=SHA256:… cargo test -p sshrust-core --test docker_api -- --ignored --nocapture`
+//! `ROSELET_TEST_FP=SHA256:… cargo test -p roselet-core --test docker_api -- --ignored --nocapture`
 
 #![cfg(unix)]
 
@@ -13,8 +13,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use sshrust_core::docker::{DockerError, DockerRoute, Sudo};
-use sshrust_core::{Auth, HostKeyPolicy, Session, Target, Zeroizing};
+use roselet_core::docker::{DockerError, DockerRoute, Sudo};
+use roselet_core::{Auth, HostKeyPolicy, Session, Target, Zeroizing};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{UnixListener, UnixStream};
 
@@ -24,10 +24,10 @@ fn target() -> Target {
         port: 2222,
         user: "test".into(),
         host_key: HostKeyPolicy::Fingerprint(
-            std::env::var("SSHRUST_TEST_FP")
+            std::env::var("ROSELET_TEST_FP")
                 .ok()
                 .filter(|fp| !fp.is_empty())
-                .expect("SSHRUST_TEST_FP absente ou vide (voir docker/README.md)"),
+                .expect("ROSELET_TEST_FP absente ou vide (voir docker/README.md)"),
         ),
     }
 }
@@ -128,7 +128,7 @@ impl Drop for Socket {
 #[ignore = "needs the test sshd"]
 async fn the_docker_api_is_reached_through_ssh() {
     let socket =
-        Socket(std::env::temp_dir().join(format!("sshrust-docker-{}.sock", std::process::id())));
+        Socket(std::env::temp_dir().join(format!("roselet-docker-{}.sock", std::process::id())));
     let _ = std::fs::remove_file(&socket.0);
     let listener = UnixListener::bind(&socket.0).unwrap();
     let closed = Arc::new(AtomicUsize::new(0));

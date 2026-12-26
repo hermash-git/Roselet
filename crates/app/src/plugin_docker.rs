@@ -9,12 +9,12 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use iced::Task;
-use sshrust_core::Host;
-use sshrust_core::docker_cli::{self, UpOption};
-use sshrust_plugin::api::{ComposeAction, ComposeOption, Event, Request, StackPlace};
+use roselet_core::Host;
+use roselet_core::docker_cli::{self, UpOption};
+use roselet_plugin::api::{ComposeAction, ComposeOption, Event, Request, StackPlace};
 use tokio::sync::mpsc::UnboundedSender;
 
-use sshrust_core::Zeroizing;
+use roselet_core::Zeroizing;
 
 use crate::app::{App, Message, Modal, SecretKind, SecretPrompt};
 use crate::docker_link::{DockerCommand, DockerEvent, Owner, SudoAnswer};
@@ -388,8 +388,8 @@ impl App {
         }
     }
 
-    /// Docker (ou un fichier de stack : `files`) refuse l'utilisateur : SSHRUST demande s'il faut sudo (mot de passe mémorisé
-    /// pour cette session de SSHRUST : réutilisé sans question, sauf s'il vient d'être refusé).
+    /// Docker (ou un fichier de stack : `files`) refuse l'utilisateur : Roselet demande s'il faut sudo (mot de passe mémorisé
+    /// pour cette session de Roselet : réutilisé sans question, sauf s'il vient d'être refusé).
     fn docker_need_sudo(&mut self, host_id: u64, retry: bool, files: bool) {
         if retry {
             self.remembered_sudo.remove(&host_id);
@@ -575,14 +575,14 @@ mod tests {
     }
 
     #[test]
-    fn sudo_is_asked_by_sshrust_and_kept_only_when_remembered() {
+    fn sudo_is_asked_by_roselet_and_kept_only_when_remembered() {
         let mut app = App::with(None, Settings::default(), None);
         let (tx, mut rx) = unbounded_channel();
         let mut link = Link::new();
         link.commands = Some(tx);
         app.docker.links.insert(7, link);
 
-        // Fenêtre de SSHRUST : Annuler = sans sudo.
+        // Fenêtre de Roselet : Annuler = sans sudo.
         app.on_docker_event(
             7,
             DockerEvent::NeedSudo {
@@ -654,7 +654,7 @@ mod tests {
     }
 
     #[test]
-    fn a_container_shell_opens_only_after_sshrust_asks_and_uses_sudo_when_needed() {
+    fn a_container_shell_opens_only_after_roselet_asks_and_uses_sudo_when_needed() {
         let mut app = crate::chain::tests::app();
         let request = || Request::DockerShell {
             host: 4,
@@ -679,7 +679,7 @@ mod tests {
         );
         assert!(app.modal.is_none());
 
-        // Fenêtre de SSHRUST ; Annuler = rien n'est ouvert.
+        // Fenêtre de Roselet ; Annuler = rien n'est ouvert.
         let _ = app.plugin_docker_request(0, 0, request());
         assert!(matches!(
             &app.modal,

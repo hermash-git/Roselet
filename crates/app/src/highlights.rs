@@ -4,9 +4,9 @@
 
 use iced::widget::{Space, button, column, container, row, text};
 use iced::{Alignment, Background, Border, Color, Element, Length};
-use sshrust_core::{HighlightColor, HighlightRule};
-use sshrust_terminal::highlight::{self, PatternError};
-use sshrust_terminal::{Highlight, Palette};
+use roselet_core::{HighlightColor, HighlightRule};
+use roselet_terminal::highlight::{self, PatternError};
+use roselet_terminal::{Highlight, Palette};
 
 use crate::settings::Settings;
 use crate::t;
@@ -159,7 +159,7 @@ pub fn validate(rule: &HighlightRule) -> Result<(), String> {
     })
 }
 
-fn rgb(palette: &Palette, color: HighlightColor) -> sshrust_terminal::Rgb {
+fn rgb(palette: &Palette, color: HighlightColor) -> roselet_terminal::Rgb {
     palette.ansi[color.ansi_index()]
 }
 
@@ -259,7 +259,7 @@ impl RuleDraft {
     }
 }
 
-fn iced_color(color: sshrust_terminal::Rgb) -> Color {
+fn iced_color(color: roselet_terminal::Rgb) -> Color {
     Color::from_rgb8(color.r, color.g, color.b)
 }
 
@@ -392,7 +392,7 @@ pub fn editor<'a, M: Clone + 'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use sshrust_terminal::Engine;
+    use roselet_terminal::Engine;
 
     const IP_A: &str = include_str!("../../../docker/samples/ip-a.txt");
     const SHOW_INTERFACES: &str = include_str!("../../../docker/samples/show-interfaces.txt");
@@ -414,7 +414,7 @@ mod tests {
     }
 
     /// Couleur du texte de chaque occurrence de `word` sur l'écran (première cellule).
-    fn color_of(engine: &Engine, word: &str) -> Vec<sshrust_terminal::Rgb> {
+    fn color_of(engine: &Engine, word: &str) -> Vec<roselet_terminal::Rgb> {
         let s = engine.snapshot();
         let mut out = Vec::new();
         for r in 0..s.rows {
@@ -430,11 +430,11 @@ mod tests {
         out
     }
 
-    fn one(engine: &Engine, word: &str) -> sshrust_terminal::Rgb {
+    fn one(engine: &Engine, word: &str) -> roselet_terminal::Rgb {
         color_of(engine, word)[0]
     }
 
-    fn hl(color: HighlightColor) -> sshrust_terminal::Rgb {
+    fn hl(color: HighlightColor) -> roselet_terminal::Rgb {
         rgb(&palette(), color)
     }
 

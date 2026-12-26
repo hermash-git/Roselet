@@ -4,8 +4,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use roselet_core::HighlightRule;
 use serde::{Deserialize, Serialize};
-use sshrust_core::HighlightRule;
 
 use crate::highlights::Preset;
 
@@ -55,11 +55,11 @@ pub enum CursorChoice {
 }
 
 impl CursorChoice {
-    pub fn shape(self) -> sshrust_terminal::CursorShape {
+    pub fn shape(self) -> roselet_terminal::CursorShape {
         match self {
-            Self::Block => sshrust_terminal::CursorShape::Block,
-            Self::Beam => sshrust_terminal::CursorShape::Beam,
-            Self::Underline => sshrust_terminal::CursorShape::Underline,
+            Self::Block => roselet_terminal::CursorShape::Block,
+            Self::Beam => roselet_terminal::CursorShape::Beam,
+            Self::Underline => roselet_terminal::CursorShape::Underline,
         }
     }
 }
@@ -93,7 +93,7 @@ pub struct Settings {
     pub local_shell: String,
     /// Journaliser toutes les sessions terminal (sinon : seulement les hôtes qui le demandent).
     pub log_all: bool,
-    /// Dossier des journaux (absent = `Documents/SSHRUST/logs`).
+    /// Dossier des journaux (absent = `Documents/Roselet/logs`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub log_dir: Option<PathBuf>,
     /// Modèle de nom (`{host}`, `{user}`, `{date}`, `{time}`).
@@ -109,7 +109,7 @@ pub struct Settings {
     /// Affichage choisi par l’utilisateur pour une section de plugin (`"<plugin>/<section>"`),
     /// s’il diffère de celui que demande le plugin.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub plugin_display: std::collections::BTreeMap<String, sshrust_plugin::SectionDisplay>,
+    pub plugin_display: std::collections::BTreeMap<String, roselet_plugin::SectionDisplay>,
     /// Règles de surlignage globales (`[[highlight]]`), après celles de l'hôte.
     #[serde(rename = "highlight")]
     pub highlights: Vec<HighlightRule>,
@@ -202,9 +202,9 @@ impl Settings {
     }
 }
 
-/// Emplacement de `settings.toml` (à côté de `hosts.toml`, ou `SSHRUST_SETTINGS_FILE`).
+/// Emplacement de `settings.toml` (à côté de `hosts.toml`, ou `ROSELET_SETTINGS_FILE`).
 pub fn settings_path(hosts_file: &Path) -> PathBuf {
-    std::env::var_os("SSHRUST_SETTINGS_FILE")
+    crate::env::var_os("ROSELET_SETTINGS_FILE")
         .map_or_else(|| hosts_file.with_file_name("settings.toml"), PathBuf::from)
 }
 
@@ -216,7 +216,7 @@ mod tests {
         use std::sync::atomic::{AtomicU32, Ordering};
         static N: AtomicU32 = AtomicU32::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "sshrust-settings-{}-{}",
+            "roselet-settings-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ));
@@ -255,11 +255,11 @@ mod tests {
             log_timestamps: true,
             log_max_mb: 100,
             highlight_presets: vec![Preset::Interface, Preset::Negative],
-            plugin_display: [("hello/main".into(), sshrust_plugin::SectionDisplay::Popup)].into(),
+            plugin_display: [("hello/main".into(), roselet_plugin::SectionDisplay::Popup)].into(),
             highlights: vec![HighlightRule {
                 pattern: r"\bcore\d+".into(),
                 regex: true,
-                color: sshrust_core::HighlightColor::Magenta,
+                color: roselet_core::HighlightColor::Magenta,
             }],
         };
         settings.save(&path).unwrap();

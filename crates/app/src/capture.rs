@@ -1,17 +1,17 @@
-//! Mode capture : `SSHRUST_SCREENSHOT=<dossier>` lance l'application sur des données de
+//! Mode capture : `ROSELET_SCREENSHOT=<dossier>` lance l'application sur des données de
 //! DÉMONSTRATION (hôtes fictifs aux adresses réservées à la documentation, terminal et SFTP
 //! sans réseau), capture sa propre fenêtre en PNG pour chaque scène, puis quitte.
 //!
 //! Aucun fichier réel n'est lu ni écrit : tout passe par un dossier temporaire vide.
 //!
-//! Langue : `SSHRUST_SCREENSHOT_LANG=en` (ou `fr`, par défaut) ; les données de démonstration
+//! Langue : `ROSELET_SCREENSHOT_LANG=en` (ou `fr`, par défaut) ; les données de démonstration
 //! suivent la langue.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use iced::{Task, window};
-use sshrust_core::{
+use roselet_core::{
     Entry, EntryKind, Folder, HighlightColor, Host, HostAuth, HostKeyPolicy, HostStore, Target,
 };
 
@@ -60,12 +60,12 @@ pub const SCENES: [&str; 29] = [
 
 /// Dossier de sortie demandé, s'il y en a un.
 pub fn requested_dir() -> Option<PathBuf> {
-    std::env::var_os("SSHRUST_SCREENSHOT").map(PathBuf::from)
+    crate::env::var_os("ROSELET_SCREENSHOT").map(PathBuf::from)
 }
 
 /// Langue des captures (français par défaut).
 fn requested_lang() -> Lang {
-    std::env::var("SSHRUST_SCREENSHOT_LANG").map_or(Lang::Fr, |tag| Lang::from_locale(&tag))
+    crate::env::var("ROSELET_SCREENSHOT_LANG").map_or(Lang::Fr, |tag| Lang::from_locale(&tag))
 }
 
 /// Donnée de démonstration dans la langue des captures (noms d'hôtes, snippets…).
@@ -176,7 +176,7 @@ impl App {
     /// connexion. `None` si le dossier temporaire ne peut pas être créé.
     pub fn demo() -> Option<Self> {
         i18n::set(requested_lang());
-        let root = std::env::temp_dir().join(format!("sshrust-demo-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("roselet-demo-{}", std::process::id()));
         std::fs::create_dir_all(&root).ok()?;
         let paths = Paths {
             hosts_file: root.join("hosts.toml"),
@@ -252,7 +252,7 @@ impl App {
             auth: HostAuth::Agent,
             jumps: Vec::new(),
             log: None,
-            protocol: sshrust_core::Protocol::Ssh,
+            protocol: roselet_core::Protocol::Ssh,
             serial: None,
             exec: None,
             local: None,
@@ -267,7 +267,7 @@ impl App {
             app.theme.terminal_palette(),
         );
         terminal.demo = true;
-        terminal.algorithms = Some(sshrust_core::Algorithms {
+        terminal.algorithms = Some(roselet_core::Algorithms {
             kex: "mlkem768x25519-sha256".into(),
             host_key: "ssh-ed25519".into(),
             cipher: "chacha20-poly1305@openssh.com".into(),
@@ -315,7 +315,7 @@ impl App {
             false,
         );
         if let Some(transfer) = &mut sftp.transfer {
-            transfer.progress = sshrust_core::BatchProgress {
+            transfer.progress = roselet_core::BatchProgress {
                 done: 31_000_000,
                 total: 52_400_000,
                 index: 1,
@@ -331,7 +331,7 @@ impl App {
                 direction: Direction::Upload,
                 name: "deploy.sh".into(),
                 destination: "/home/deploy/releases".into(),
-                result: Ok(sshrust_core::BatchSummary {
+                result: Ok(roselet_core::BatchSummary {
                     files: 1,
                     bytes: 2_316,
                     ..Default::default()
@@ -341,7 +341,7 @@ impl App {
                 direction: Direction::Download,
                 name: "CHANGELOG.md".into(),
                 destination: tr("/home/demo/Projets/app", "/home/demo/Projects/app").into(),
-                result: Ok(sshrust_core::BatchSummary {
+                result: Ok(roselet_core::BatchSummary {
                     files: 1,
                     bytes: 9_870,
                     ..Default::default()
@@ -375,10 +375,10 @@ impl App {
             "03-terminal" | "10-terminal-clair" => self.set_active(Some(100)),
             "04-sftp" => self.set_active(Some(101)),
             "05-cle-inconnue" => {
-                if let Ok(key) = sshrust_core::PublicKey::from_openssh(DEMO_KEY) {
+                if let Ok(key) = roselet_core::PublicKey::from_openssh(DEMO_KEY) {
                     self.modal = Some(Modal::HostKeyUnknown {
                         host_id: 4,
-                        fingerprint: sshrust_core::known_hosts::fingerprint(&key),
+                        fingerprint: roselet_core::known_hosts::fingerprint(&key),
                         key_type: "ssh-ed25519".into(),
                         other_types: false,
                         key,
@@ -388,15 +388,15 @@ impl App {
             "07-verrouillage" => {
                 let mut screen = crate::locking::LockScreen::new(false);
                 screen.value =
-                    sshrust_core::Zeroizing::new(tr("exemple-fictif", "fake-example").into());
+                    roselet_core::Zeroizing::new(tr("exemple-fictif", "fake-example").into());
                 self.lock_screen = Some(screen);
             }
             "08-cle-modifiee" => {
-                if let Ok(key) = sshrust_core::PublicKey::from_openssh(DEMO_KEY) {
+                if let Ok(key) = roselet_core::PublicKey::from_openssh(DEMO_KEY) {
                     self.set_active(Some(100));
                     self.modal = Some(Modal::HostKeyChanged {
                         host_id: 1,
-                        fingerprint: sshrust_core::known_hosts::fingerprint(&key),
+                        fingerprint: roselet_core::known_hosts::fingerprint(&key),
                         key_type: "ssh-ed25519".into(),
                         recorded: (
                             "SHA256:Gh5f8Kq2nVb0yXr3LmT7wQe9ZpA1sD4uJcK6oIhFKd1".into(),
@@ -411,13 +411,13 @@ impl App {
             "11-trousseau" => {
                 // Trousseau FICTIF dans le dossier temporaire de démonstration (~1 s de scrypt).
                 if let Some(paths) = &self.paths
-                    && let Ok(mut vault) = sshrust_vault::Vault::create(
+                    && let Ok(mut vault) = roselet_vault::Vault::create(
                         paths.vault_file.clone(),
-                        sshrust_vault::secrecy::SecretString::from("demo-fictif".to_owned()),
+                        roselet_vault::secrecy::SecretString::from("demo-fictif".to_owned()),
                     )
                 {
                     for id in [1, 3] {
-                        let _ = vault.set(id, sshrust_core::Zeroizing::new("fictif".into()));
+                        let _ = vault.set(id, roselet_core::Zeroizing::new("fictif".into()));
                     }
                     self.vault = crate::locking::VaultState::Unlocked(vault);
                 }
@@ -432,7 +432,7 @@ impl App {
             }
             "12-tunnels" => {
                 use crate::tunnels::{Run, RunState};
-                use sshrust_core::{TunnelKind, TunnelSpec};
+                use roselet_core::{TunnelKind, TunnelSpec};
                 let named = |name: &str, spec: TunnelSpec| TunnelSpec {
                     name: name.into(),
                     ..spec
@@ -514,7 +514,7 @@ impl App {
                             "df -h && du -sh /var/* | sort -h",
                         ),
                     ]) {
-                        store.upsert_snippet(sshrust_core::Snippet {
+                        store.upsert_snippet(roselet_core::Snippet {
                             id,
                             name: name.into(),
                             command: command.into(),
@@ -555,10 +555,10 @@ impl App {
                 self.palette = None;
                 self.update = crate::update_view::UpdateState::Available(crate::update::Release {
                     version: crate::update::Version(0, 2, 1),
-                    page: "https://github.com/hermash-git/SSHrust/releases/tag/v0.2.1".into(),
+                    page: "https://github.com/hermash-git/Roselet/releases/tag/v0.2.1".into(),
                     package: Some(crate::update::Package {
                         kind: crate::update::Kind::AppImage,
-                        name: "sshrust_0.2.1_x86_64.AppImage".into(),
+                        name: "roselet_0.2.1_x86_64.AppImage".into(),
                         url: String::new(),
                         signature_url: String::new(),
                         size: 12_400_000,
@@ -618,22 +618,22 @@ impl App {
             }
             "17-reglages-surlignage" => {
                 self.settings.highlights = vec![
-                    sshrust_core::HighlightRule {
+                    roselet_core::HighlightRule {
                         pattern: "%LINEPROTO-5-UPDOWN".into(),
                         regex: false,
-                        color: sshrust_core::HighlightColor::Magenta,
+                        color: roselet_core::HighlightColor::Magenta,
                     },
-                    sshrust_core::HighlightRule {
+                    roselet_core::HighlightRule {
                         pattern: r"\bBGP\b.*Idle".into(),
                         regex: true,
-                        color: sshrust_core::HighlightColor::Red,
+                        color: roselet_core::HighlightColor::Red,
                     },
                 ];
                 let _ = self.open_settings();
                 if let Some(page) = &mut self.settings_page {
                     page.section = Section::Highlighting;
                     page.rule_draft.pattern = "Vlan".into();
-                    page.rule_draft.color = sshrust_core::HighlightColor::Blue;
+                    page.rule_draft.color = roselet_core::HighlightColor::Blue;
                 }
             }
             "19-reglages-journaux" => {
@@ -641,8 +641,8 @@ impl App {
                 self.settings.log_all = true;
                 self.settings.log_timestamps = true;
                 self.settings.log_dir = Some(std::path::PathBuf::from(tr(
-                    "/home/demo/Documents/SSHRUST/journaux",
-                    "/home/demo/Documents/SSHRUST/logs",
+                    "/home/demo/Documents/Roselet/journaux",
+                    "/home/demo/Documents/Roselet/logs",
                 )));
                 let _ = self.open_settings();
                 if let Some(page) = &mut self.settings_page {
@@ -707,7 +707,7 @@ impl App {
                 if let (Some(host), Some(paths)) = (self.host(1).cloned(), self.paths.clone()) {
                     let mut form = HostForm::edit(&host, paths.home.clone(), paths.known_hosts());
                     let action =
-                        |expect: &str, regex: bool, send: &str| sshrust_core::LogonAction {
+                        |expect: &str, regex: bool, send: &str| roselet_core::LogonAction {
                             id: 0,
                             expect: expect.into(),
                             regex,
@@ -742,7 +742,7 @@ impl App {
                     auth: HostAuth::Password,
                     jumps: Vec::new(),
                     log: None,
-                    protocol: sshrust_core::Protocol::Telnet,
+                    protocol: roselet_core::Protocol::Telnet,
                     serial: None,
                     exec: None,
                     local: None,
@@ -776,7 +776,7 @@ impl App {
                     form.address = "192.0.2.20".into();
                     form.group = tr("Réseau/Accès", "Network/Access").into();
                     let _ = form.update(crate::form::FormMessage::Protocol(
-                        sshrust_core::Protocol::Telnet,
+                        roselet_core::Protocol::Telnet,
                     ));
                     self.form = Some(form);
                 }
@@ -796,8 +796,8 @@ impl App {
                     auth: HostAuth::Password,
                     jumps: Vec::new(),
                     log: None,
-                    protocol: sshrust_core::Protocol::Serial,
-                    serial: Some(sshrust_core::serial::SerialSettings::default()),
+                    protocol: roselet_core::Protocol::Serial,
+                    serial: Some(roselet_core::serial::SerialSettings::default()),
                     exec: None,
                     local: None,
                 };
@@ -826,7 +826,7 @@ impl App {
                     form.name = "console-rtr-01".into();
                     form.group = tr("Réseau/Consoles", "Network/Consoles").into();
                     let _ = form.update(crate::form::FormMessage::Protocol(
-                        sshrust_core::Protocol::Serial,
+                        roselet_core::Protocol::Serial,
                     ));
                     // Ports de démonstration (la machine de capture n'en a pas).
                     form.serial_ports = vec!["/dev/ttyUSB0".into(), "/dev/ttyUSB1".into()];
@@ -840,13 +840,13 @@ impl App {
                 if let Ok(store) = &mut self.store {
                     store.update(1, |h| {
                         h.passwords = vec![
-                            sshrust_core::SessionPassword {
+                            roselet_core::SessionPassword {
                                 id: 9001,
                                 name: "sudo".into(),
                                 prompt: String::new(),
                                 enter: true,
                             },
-                            sshrust_core::SessionPassword {
+                            roselet_core::SessionPassword {
                                 id: 9002,
                                 name: "enable".into(),
                                 prompt: "Password:".into(),

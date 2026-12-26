@@ -1,10 +1,10 @@
 //! Tunnels (redirections de ports) sur une session SSH.
 //!
-//! - **Local** (`ssh -L`) : SSHRUST écoute sur `bind_address:bind_port` de CE poste ; chaque
+//! - **Local** (`ssh -L`) : Roselet écoute sur `bind_address:bind_port` de CE poste ; chaque
 //!   connexion reçue part dans un canal `direct-tcpip` vers `dest_host:dest_port`, vu depuis
 //!   le serveur.
 //! - **Distant** (`ssh -R`) : le SERVEUR écoute sur `bind_address:bind_port` ; chaque connexion
-//!   qu'il reçoit arrive en canal `forwarded-tcpip`, que SSHRUST relie à `dest_host:dest_port`
+//!   qu'il reçoit arrive en canal `forwarded-tcpip`, que Roselet relie à `dest_host:dest_port`
 //!   vu depuis ce poste.
 //!
 //! SÉCURITÉ : écoute sur la boucle locale par défaut ; une autre adresse expose le port au
