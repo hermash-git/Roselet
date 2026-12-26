@@ -59,6 +59,26 @@ pub struct Colors {
     pub veil_text: Color,
 }
 
+/// Couleurs du logo : les mêmes dans les deux thèmes (il porte son propre fond).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LogoColors {
+    pub tile: Color,
+    pub edge: Color,
+    pub dark: Color,
+    pub fur: Color,
+    pub belly: Color,
+}
+
+/// Pelage brun-roux du roselet, assez foncé pour rester distinct du fond et du ventre sans
+/// l'aide de la teinte (contrastes vérifiés dans `logo.rs`).
+pub const LOGO: LogoColors = LogoColors {
+    tile: hex(0xFBEBD6),
+    edge: hex(0xE3C3A2),
+    dark: hex(0x1B120D),
+    fur: hex(0xC05F2B),
+    belly: hex(0xFFFFFF),
+};
+
 /// Palette du terminal : premier plan, fond et les 16 couleurs ANSI.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AnsiPalette {

@@ -16,6 +16,7 @@ pub mod i18n;
 pub mod icons;
 pub mod keychain;
 pub mod locking;
+pub mod logo;
 pub mod logon;
 pub mod nav;
 pub mod overflow;
