@@ -611,7 +611,9 @@ impl App {
         }
         let mut failed = false;
         let known = self.paths.as_ref().map(|p| p.known_hosts());
-        if let Some(Err(e)) = known.map(|k| k.merge(&known_keys)) {
+        if let Some(known) = known
+            && let Err(e) = known.merge(&known_keys)
+        {
             failed = true;
             lines.push(errors::core(&e));
         }
