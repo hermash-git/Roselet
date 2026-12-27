@@ -11,6 +11,7 @@ mod session;
 pub mod sftp;
 mod shell;
 pub mod stack_file;
+mod stored_key;
 pub mod telnet;
 pub mod tunnel;
 
@@ -21,7 +22,7 @@ pub use hosts::{
     Conflict, Counts, Folder, HighlightColor, HighlightRule, Host, HostAuth, HostData, HostStore,
     ImportError, ImportReport, JumpError, LogonAction, MAX_ACTION_TIMEOUT, MAX_ACTIONS,
     MAX_BUTTONS, MAX_PASSWORDS, MergeReport, Merged, Protocol, SessionPassword, Snippet,
-    StoreError, folder_ancestors, import_ssh_config, normalize_folder,
+    StoreError, folder_ancestors, import_ssh_config, new_id, normalize_folder,
 };
 pub use known_hosts::{HostKeyStatus, KnownHosts, KnownKey};
 pub use russh::keys::PublicKey;
@@ -34,5 +35,6 @@ pub use sftp::{
     BatchProgress, BatchSummary, CancelFlag, Entry, EntryKind, Plan, PlanFile, Progress, Sftp,
 };
 pub use shell::{CloseReason, LostReason, OUTPUT_BATCH, Shell, ShellEvent};
+pub use stored_key::{StoredKey, describe_public_key, read_key_file};
 pub use tunnel::{ForwardError, Tunnel, TunnelKind, TunnelSpec, TunnelStats};
 pub use zeroize::Zeroizing;

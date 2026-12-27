@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use russh::keys::{PrivateKeyWithHashAlg, PublicKey, PublicKeyOrCertificate};
+use russh::keys::{HashAlg, PrivateKeyWithHashAlg, PublicKey, PublicKeyOrCertificate};
 use russh::{client, kex};
 use zeroize::Zeroizing;
 
@@ -63,6 +63,8 @@ pub enum Auth {
         path: PathBuf,
         passphrase: Option<Zeroizing<String>>,
     },
+    /// Clé rangée dans le trousseau, au format OpenSSH et sans passphrase.
+    StoredKey(Zeroizing<String>),
     /// Agent SSH : les clés privées restent dans l'agent, qui signe à notre place.
     /// `socket` : chemin de l'agent ; `None` = variable `SSH_AUTH_SOCK` (Unix uniquement).
     Agent {
@@ -80,6 +82,7 @@ impl fmt::Debug for Auth {
                 .field("path", path)
                 .field("passphrase", &passphrase.as_ref().map(|_| "***"))
                 .finish(),
+            Self::StoredKey(_) => f.write_str("StoredKey(***)"),
             Self::Agent { socket } => f.debug_struct("Agent").field("socket", socket).finish(),
         }
     }
@@ -214,13 +217,11 @@ impl Session {
             }
             Auth::Key { path, passphrase } => {
                 let key = load_key(path, passphrase.as_ref().map(|p| p.as_str()))?;
-                let (mut handle, slots) = open_transport(target, options, route).await?;
-                let key = PrivateKeyWithHashAlg::new(Arc::new(key), None);
-                let result = handle
-                    .authenticate_publickey(target.user.as_str(), key)
-                    .await?;
-                ensure_success(result.success(), target, AuthMethod::PublicKey)?;
-                Ok(Self::new(handle, slots, target))
+                authenticate_with_key(target, key, options, route).await
+            }
+            Auth::StoredKey(private) => {
+                let key = crate::stored_key::parse(private)?;
+                authenticate_with_key(target, key, options, route).await
             }
             Auth::Agent { socket } => {
                 authenticate_with_agent(target, socket.as_deref(), options, route).await
@@ -358,6 +359,40 @@ async fn connect_agent(_socket: Option<&Path>) -> Result<Agent> {
     Err(Error::Agent(AgentProblem::Unsupported))
 }
 
+/// Se présente avec une clé déjà lue : une clé illisible échoue donc sans trafic réseau.
+async fn authenticate_with_key(
+    target: &Target,
+    key: russh::keys::PrivateKey,
+    options: ConnectOptions,
+    route: Route<'_>,
+) -> Result<Session> {
+    let (mut handle, slots) = open_transport(target, options, route).await?;
+    let hash_alg = rsa_hash(&handle, key.algorithm()).await;
+    let key = PrivateKeyWithHashAlg::new(Arc::new(key), hash_alg);
+    let result = handle
+        .authenticate_publickey(target.user.as_str(), key)
+        .await?;
+    ensure_success(result.success(), target, AuthMethod::PublicKey)?;
+    Ok(Session::new(handle, slots, target))
+}
+
+/// Signature à utiliser pour une clé RSA : SHA-2 si le serveur l'annonce. Sans cela russh
+/// signe en SHA-1, que les serveurs OpenSSH refusent depuis la version 8.8.
+async fn rsa_hash(
+    handle: &client::Handle<Client>,
+    algorithm: russh::keys::Algorithm,
+) -> Option<HashAlg> {
+    if !algorithm.is_rsa() {
+        return None;
+    }
+    handle
+        .best_supported_rsa_hash()
+        .await
+        .ok()
+        .flatten()
+        .flatten()
+}
+
 /// Authentification par agent : chaque clé de l'agent est proposée jusqu'à acceptation.
 async fn authenticate_with_agent(
     target: &Target,
@@ -376,16 +411,7 @@ async fn authenticate_with_agent(
     let (mut handle, slots) = open_transport(target, options, route).await?;
     for identity in identities {
         let key = identity.public_key().into_owned();
-        let hash_alg = if key.algorithm().is_rsa() {
-            handle
-                .best_supported_rsa_hash()
-                .await
-                .ok()
-                .flatten()
-                .flatten()
-        } else {
-            None
-        };
+        let hash_alg = rsa_hash(&handle, key.algorithm()).await;
         let result = handle
             .authenticate_publickey_with(target.user.as_str(), key, hash_alg, &mut agent)
             .await
@@ -573,7 +599,7 @@ pub fn key_needs_passphrase(path: &Path) -> Result<bool> {
     }
 }
 
-fn load_key(path: &Path, passphrase: Option<&str>) -> Result<russh::keys::PrivateKey> {
+pub(crate) fn load_key(path: &Path, passphrase: Option<&str>) -> Result<russh::keys::PrivateKey> {
     // Limite connue : russh lit le fichier de clé dans un `String` interne non effacé.
     use russh::keys::{Error as KeyError, ssh_key};
     russh::keys::load_secret_key(path, passphrase).map_err(|source| match source {
@@ -834,7 +860,8 @@ mod tests {
         };
         let agent = Auth::Agent { socket: None };
         assert_eq!(format!("{agent:?}"), "Agent { socket: None }");
-        for auth in [password, key, agent] {
+        let stored = Auth::StoredKey(Zeroizing::new("hunter2".into()));
+        for auth in [password, key, stored, agent] {
             assert!(!format!("{auth:?}").contains("hunter2"));
         }
     }

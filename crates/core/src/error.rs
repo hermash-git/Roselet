@@ -80,6 +80,13 @@ pub enum Error {
         source: russh::keys::Error,
     },
 
+    /// La clé rangée dans le trousseau est illisible.
+    #[error("cannot read the key stored in the keychain: {source}")]
+    StoredKey {
+        #[source]
+        source: russh::keys::Error,
+    },
+
     /// Le port local d'un tunnel n'a pas pu être ouvert (déjà pris, adresse absente…).
     #[error("cannot listen on {addr}: {source}")]
     TunnelBind {

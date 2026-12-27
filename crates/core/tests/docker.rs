@@ -231,6 +231,70 @@ async fn detects_encrypted_test_key() {
     assert!(key_needs_passphrase(&path.with_file_name("absente")).is_err());
 }
 
+/// Clé lue une fois (avec sa passphrase), puis utilisée depuis la mémoire, comme celles du
+/// trousseau.
+#[tokio::test]
+#[ignore = "nécessite le conteneur Docker"]
+async fn a_key_kept_in_memory_opens_a_session() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docker/test_key");
+    let stored = roselet_core::read_key_file(&path, Some(KEY_PASSPHRASE)).unwrap();
+    let auth = Auth::StoredKey(stored.private);
+    let (out, exit) = run_shell(&auth, (80, 24), None, "whoami; exit 5\n").await;
+    assert!(out.contains("test"), "sortie : {out}");
+    assert_eq!(exit, Some(5));
+    // Clé illisible : refusée avant tout trafic.
+    let bad = Auth::StoredKey(Zeroizing::new("abîmée".into()));
+    let err = Session::connect(&target(), &bad).await.err().unwrap();
+    assert!(matches!(err, Error::StoredKey { .. }), "{err}");
+}
+
+/// Une clé RSA est signée en SHA-2 : OpenSSH refuse SHA-1 depuis la version 8.8. La clé, faite
+/// pour ce test, est autorisée le temps du test.
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "nécessite le conteneur Docker et ssh-keygen"]
+async fn rsa_keys_are_accepted_by_a_recent_server() {
+    let dir = temp_dir("rsa");
+    let path = dir.join("id_rsa");
+    let _ = std::fs::remove_file(&path);
+    let status = std::process::Command::new("ssh-keygen")
+        .args([
+            "-q",
+            "-t",
+            "rsa",
+            "-b",
+            "2048",
+            "-N",
+            "",
+            "-C",
+            "roselet-rsa-test",
+            "-f",
+        ])
+        .arg(&path)
+        .status()
+        .expect("ssh-keygen doit être installé");
+    assert!(status.success());
+    let stored = roselet_core::read_key_file(&path, None).unwrap();
+    let login = password(PASSWORD);
+    let add = format!(
+        "echo '{}' >> ~/.ssh/authorized_keys; exit 0\n",
+        stored.public
+    );
+    // Terminal large : la ligne tapée ne doit pas être coupée.
+    run_shell(&login, (1000, 24), None, &add).await;
+    let file = Auth::Key {
+        path,
+        passphrase: None,
+    };
+    let from_file = Session::connect(&target(), &file).await.map(drop);
+    let kept = Auth::StoredKey(stored.private);
+    let from_memory = Session::connect(&target(), &kept).await.map(drop);
+    let remove = "sed -i '/roselet-rsa-test/d' ~/.ssh/authorized_keys; exit 0\n";
+    run_shell(&login, (80, 24), None, remove).await;
+    from_file.expect("clé RSA lue du fichier");
+    from_memory.expect("clé RSA gardée en mémoire");
+}
+
 /// Dossier temporaire unique pour les fichiers known_hosts de test.
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("roselet-kh-{}-{name}", std::process::id()));

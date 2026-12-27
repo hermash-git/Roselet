@@ -24,6 +24,9 @@ pub const MIN_MASTER_LEN: usize = 10;
 
 /// Version du contenu (déchiffré) du coffre.
 const FORMAT_VERSION: u32 = 1;
+/// Version écrite dès qu'une clé SSH est rangée (étape 39) : une version de Roselet qui ne
+/// connaît pas les clés refuse alors le coffre, au lieu de les effacer en réenregistrant.
+const FORMAT_WITH_KEYS: u32 = 2;
 
 #[derive(Debug, thiserror::Error)]
 pub enum VaultError {
@@ -69,6 +72,8 @@ struct Contents {
     /// Secrets des actions à la connexion (étape 23) ; absent d'un ancien coffre.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     action_secrets: Vec<ActionEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    ssh_keys: Vec<KeyEntry>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -81,6 +86,32 @@ struct Entry {
 struct ActionEntry {
     action_id: u64,
     secret: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct KeyEntry {
+    id: u64,
+    name: String,
+    public: String,
+    private: String,
+}
+
+/// Clé SSH rangée dans le coffre. Le coffre ne l'interprète pas : il garde des textes.
+#[derive(Clone)]
+pub struct SshKey {
+    pub name: String,
+    /// Ligne de clé publique (`ssh-ed25519 AAAA…`), affichable.
+    pub public: String,
+    pub private: Zeroizing<String>,
+}
+
+impl fmt::Debug for SshKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SshKey")
+            .field("name", &self.name)
+            .field("public", &self.public)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Vérifie la robustesse minimale d'un nouveau mot de passe maître.
@@ -102,6 +133,7 @@ pub struct Vault {
     secrets: HashMap<u64, Zeroizing<String>>,
     /// Secrets des actions à la connexion, par identifiant d'action.
     action_secrets: HashMap<u64, Zeroizing<String>>,
+    ssh_keys: HashMap<u64, SshKey>,
     /// `None` : coût `scrypt` choisi par age (~1 s). `Some` : tests uniquement.
     work_factor: Option<u8>,
 }
@@ -112,6 +144,7 @@ impl fmt::Debug for Vault {
             .field("path", &self.path)
             .field("secrets", &self.secrets.len())
             .field("action_secrets", &self.action_secrets.len())
+            .field("ssh_keys", &self.ssh_keys.len())
             .finish_non_exhaustive()
     }
 }
@@ -135,6 +168,7 @@ impl Vault {
             master,
             secrets: HashMap::new(),
             action_secrets: HashMap::new(),
+            ssh_keys: HashMap::new(),
             work_factor,
         };
         vault.save_job()?.write()?;
@@ -161,7 +195,7 @@ impl Vault {
             .map_err(|_| VaultError::Corrupted("content is not UTF-8".into()))?;
         let contents: Contents =
             toml::from_str(text).map_err(|e| VaultError::Corrupted(e.to_string()))?;
-        if contents.version != FORMAT_VERSION {
+        if !(FORMAT_VERSION..=FORMAT_WITH_KEYS).contains(&contents.version) {
             return Err(VaultError::UnsupportedVersion(contents.version));
         }
         let secrets = contents
@@ -175,11 +209,24 @@ impl Vault {
             .into_iter()
             .map(|entry| (entry.action_id, Zeroizing::new(entry.secret)))
             .collect();
+        let ssh_keys = contents
+            .ssh_keys
+            .into_iter()
+            .map(|entry| {
+                let key = SshKey {
+                    name: entry.name,
+                    public: entry.public,
+                    private: Zeroizing::new(entry.private),
+                };
+                (entry.id, key)
+            })
+            .collect();
         Ok(Self {
             path,
             master,
             secrets,
             action_secrets,
+            ssh_keys,
             work_factor: None,
         })
     }
@@ -188,13 +235,37 @@ impl Vault {
         &self.path
     }
 
-    /// Nombre de secrets (hôtes et actions).
+    /// Nombre de secrets (hôtes, actions et clés SSH).
     pub fn len(&self) -> usize {
-        self.secrets.len() + self.action_secrets.len()
+        self.secrets.len() + self.action_secrets.len() + self.ssh_keys.len()
     }
 
     pub fn is_empty(&self) -> bool {
-        self.secrets.is_empty() && self.action_secrets.is_empty()
+        self.len() == 0
+    }
+
+    /// Clé SSH rangée sous cet identifiant.
+    pub fn ssh_key(&self, id: u64) -> Option<&SshKey> {
+        self.ssh_keys.get(&id)
+    }
+
+    /// Clés SSH rangées, par nom.
+    pub fn ssh_keys(&self) -> Vec<(u64, &SshKey)> {
+        let mut keys: Vec<_> = self.ssh_keys.iter().map(|(&id, key)| (id, key)).collect();
+        keys.sort_by(|(a_id, a), (b_id, b)| (&a.name, a_id).cmp(&(&b.name, b_id)));
+        keys
+    }
+
+    /// Range une clé SSH ; renvoie l'écriture à exécuter (lente).
+    pub fn set_ssh_key(&mut self, id: u64, key: SshKey) -> Result<SaveJob> {
+        self.ssh_keys.insert(id, key);
+        self.save_job()
+    }
+
+    /// Oublie une clé SSH ; renvoie l'écriture à exécuter (lente).
+    pub fn remove_ssh_key(&mut self, id: u64) -> Result<SaveJob> {
+        self.ssh_keys.remove(&id);
+        self.save_job()
     }
 
     /// Secret d'une action à la connexion (copie qui s'efface à la destruction).
@@ -284,10 +355,25 @@ impl Vault {
             })
             .collect();
         action_entries.sort_by_key(|e| e.action_id);
+        let key_entries: Vec<KeyEntry> = self
+            .ssh_keys()
+            .into_iter()
+            .map(|(id, key)| KeyEntry {
+                id,
+                name: key.name.clone(),
+                public: key.public.clone(),
+                private: key.private.as_str().to_owned(),
+            })
+            .collect();
         let contents = Contents {
-            version: FORMAT_VERSION,
+            version: if key_entries.is_empty() {
+                FORMAT_VERSION
+            } else {
+                FORMAT_WITH_KEYS
+            },
             secrets: entries,
             action_secrets: action_entries,
+            ssh_keys: key_entries,
         };
         let plaintext = toml::to_string(&contents).map(Zeroizing::new);
         // Copies temporaires des secrets : effacées avant de rendre la main.
@@ -296,6 +382,9 @@ impl Vault {
         }
         for mut entry in contents.action_secrets {
             zeroize::Zeroize::zeroize(&mut entry.secret);
+        }
+        for mut entry in contents.ssh_keys {
+            zeroize::Zeroize::zeroize(&mut entry.private);
         }
         Ok(SaveJob {
             path: self.path.clone(),
@@ -526,6 +615,7 @@ mod tests {
                 secret: "ancien".into(),
             }],
             action_secrets: Vec::new(),
+            ssh_keys: Vec::new(),
         };
         let text = toml::to_string(&old).unwrap();
         assert!(!text.contains("action"), "ancien format : {text}");
@@ -534,6 +624,7 @@ mod tests {
             master: master(MASTER),
             secrets: HashMap::new(),
             action_secrets: HashMap::new(),
+            ssh_keys: HashMap::new(),
             work_factor: Some(TEST_WORK_FACTOR),
         };
         let mut job = vault.save_job().unwrap();
@@ -545,6 +636,53 @@ mod tests {
             Some("ancien")
         );
         assert!(reopened.action_ids().is_empty());
+    }
+
+    #[test]
+    fn ssh_keys_raise_the_format_only_while_there_are_some() {
+        let path = temp_path();
+        let version = |job: &SaveJob| {
+            let contents: Contents = toml::from_str(&job.plaintext).unwrap();
+            contents.version
+        };
+        let mut vault = create(&path);
+        let job = vault.set(1, secret("hôte")).unwrap();
+        assert_eq!(version(&job), FORMAT_VERSION);
+        let key = SshKey {
+            name: "perso".into(),
+            public: "ssh-ed25519 AAAA".into(),
+            private: secret("ligne 1\nligne 2\n"),
+        };
+        assert!(!format!("{key:?}").contains("ligne"));
+        let job = vault.set_ssh_key(9, key).unwrap();
+        assert_eq!(version(&job), FORMAT_WITH_KEYS);
+        job.write().unwrap();
+
+        let mut reopened = Vault::unlock(&path, master(MASTER)).unwrap();
+        assert_eq!(reopened.len(), 2);
+        assert!(!format!("{reopened:?}").contains("ligne"));
+        let key = reopened.ssh_key(9).unwrap();
+        assert_eq!(key.private.as_str(), "ligne 1\nligne 2\n");
+        assert_eq!(reopened.ssh_keys()[0].1.name, "perso");
+        let job = reopened.remove_ssh_key(9).unwrap();
+        assert_eq!(version(&job), FORMAT_VERSION);
+        assert!(!job.plaintext.contains("ssh_keys"));
+        job.write().unwrap();
+        let reopened = Vault::unlock(&path, master(MASTER)).unwrap();
+        assert!(reopened.ssh_key(9).is_none());
+        assert_eq!(reopened.len(), 1);
+    }
+
+    #[test]
+    fn a_newer_format_is_refused() {
+        let path = temp_path();
+        let mut job = create(&path).save_job().unwrap();
+        job.plaintext = Zeroizing::new("version = 3\n".into());
+        job.write().unwrap();
+        assert!(matches!(
+            Vault::unlock(&path, master(MASTER)),
+            Err(VaultError::UnsupportedVersion(3))
+        ));
     }
 
     #[test]

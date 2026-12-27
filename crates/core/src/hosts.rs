@@ -20,7 +20,8 @@ pub const FORMAT_VERSION: u32 = 1;
 /// (1, 2, 3…) ; sous 2^53, ils restent exacts dans tout lecteur JSON.
 const NEW_IDS: std::ops::Range<u64> = (1 << 32)..(1 << 53);
 
-fn new_id(taken: impl Fn(u64) -> bool) -> u64 {
+/// Identifiant tiré au hasard, jamais redonné (étape 37) ; aussi pour les clés du trousseau.
+pub fn new_id(taken: impl Fn(u64) -> bool) -> u64 {
     loop {
         let id = rand::random_range(NEW_IDS);
         if !taken(id) {
@@ -36,6 +37,11 @@ pub enum HostAuth {
     Password,
     Key {
         path: PathBuf,
+    },
+    /// Clé rangée dans le trousseau (étape 39), par son identifiant. Une version de Roselet
+    /// qui ne connaît pas cette méthode refuse le fichier, sans rien réécrire.
+    StoredKey {
+        id: u64,
     },
     Agent,
     /// Méthode du dossier le plus proche qui en définit une (mot de passe sinon). N'apparaît
