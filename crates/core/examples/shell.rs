@@ -1,11 +1,11 @@
 //! Petit client SSH interactif en ligne de commande, pour tester le cœur sans interface.
 //!
 //! ```text
-//! cargo run -p sshrust-core --example shell -- <SHA256:…> [--key CHEMIN] [--user U] [--host H] [--port P]
+//! cargo run -p roselet-core --example shell -- <SHA256:…> [--key CHEMIN] [--user U] [--host H] [--port P]
 //! ```
 //!
 //! Sans `--key` : mot de passe. Les secrets ne passent jamais en argument (visibles dans `ps`) :
-//! variables `SSHRUST_PASSWORD` / `SSHRUST_PASSPHRASE`, sinon les valeurs jetables du conteneur
+//! variables `ROSELET_PASSWORD` / `ROSELET_PASSPHRASE`, sinon les valeurs jetables du conteneur
 //! de test. Une mauvaise empreinte affiche la vraie.
 
 use std::io::{Read, Write};
@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use crossterm::terminal;
-use sshrust_core::{Auth, HostKeyPolicy, Session, ShellEvent, Target, Zeroizing};
+use roselet_core::{Auth, HostKeyPolicy, Session, ShellEvent, Target, Zeroizing};
 use tokio::sync::mpsc;
 
 const USAGE: &str = "usage : shell <SHA256:…> [--key CHEMIN] [--user U] [--host H] [--port P]";
@@ -58,10 +58,10 @@ fn parse_args() -> Result<(Target, Auth), String> {
         Zeroizing::new(std::env::var(var).unwrap_or_else(|_| default.into()))
     };
     let auth = match key {
-        None => Auth::Password(secret("SSHRUST_PASSWORD", "sshrust-test")),
+        None => Auth::Password(secret("ROSELET_PASSWORD", "sshrust-test")),
         Some(path) => Auth::Key {
             path,
-            passphrase: Some(secret("SSHRUST_PASSPHRASE", "sshrust-key-pass")),
+            passphrase: Some(secret("ROSELET_PASSPHRASE", "sshrust-key-pass")),
         },
     };
     Ok((target, auth))

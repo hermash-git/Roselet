@@ -1,6 +1,6 @@
 //! État Tailscale de la machine LOCALE pour les plugins (`tailscale.read`, API 0.4).
 //!
-//! SSHRUST lance lui-même une commande FIXE, `tailscale status --json`, sans argument venu du
+//! Roselet lance lui-même une commande FIXE, `tailscale status --json`, sans argument venu du
 //! plugin, et ne lui donne que des champs filtrés : nom, MagicDNS, adresses, OS, en ligne,
 //! tags, dernière connexion, état. Ni clé publique, ni adresse de connexion (`AuthURL`), ni
 //! identifiant de compte. Fonctions bloquantes : à appeler dans `spawn_blocking`.
@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use roselet_plugin::api::{Machine, Tailnet};
 use serde_json::Value;
-use sshrust_plugin::api::{Machine, Tailnet};
 
 /// Sortie lue au plus (un tailnet de quelques milliers de machines tient largement).
 const MAX_OUTPUT: u64 = 8 * 1024 * 1024;
@@ -50,10 +50,10 @@ const KNOWN_PATHS: [&str; 2] = [
     "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
 ];
 
-/// Commande `tailscale` : `SSHRUST_TAILSCALE` (essais), puis le `PATH`, puis les
+/// Commande `tailscale` : `ROSELET_TAILSCALE` (essais), puis le `PATH`, puis les
 /// emplacements connus.
 pub fn find() -> Option<PathBuf> {
-    if let Some(path) = std::env::var_os("SSHRUST_TAILSCALE") {
+    if let Some(path) = crate::env::var_os("ROSELET_TAILSCALE") {
         return Some(PathBuf::from(path));
     }
     let name = if cfg!(windows) {

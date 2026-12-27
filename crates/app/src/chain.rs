@@ -4,7 +4,7 @@
 //! que TOUS les sauts aient été vérifiés.
 
 use iced::Task;
-use sshrust_core::{Host, HostKeyPolicy, Zeroizing};
+use roselet_core::{Host, HostKeyPolicy, Zeroizing};
 
 use crate::app::{App, Message};
 use crate::session::{self, Connection, Hop, SecretSlot};
@@ -85,7 +85,7 @@ impl App {
         Task::perform(
             async move {
                 let key = match via {
-                    None => sshrust_core::probe_host_key(&address, port).await,
+                    None => roselet_core::probe_host_key(&address, port).await,
                     Some((connection, secret)) => match session::open(&connection, &secret).await {
                         Ok(route) => {
                             let key = route.probe_host_key(&address, port).await;
@@ -114,7 +114,7 @@ impl App {
                 auth: last.auth,
                 jumps: hops,
                 log: None,
-                protocol: sshrust_core::Protocol::Ssh,
+                protocol: roselet_core::Protocol::Ssh,
                 serial: None,
                 exec: None,
                 local: None,
@@ -162,7 +162,7 @@ impl App {
                         auth: host.auth.clone(),
                         jumps,
                         log: None,
-                        protocol: sshrust_core::Protocol::Ssh,
+                        protocol: roselet_core::Protocol::Ssh,
                         serial: None,
                         exec: None,
                         local: None,
@@ -181,7 +181,7 @@ impl App {
                     auth: host.auth.clone(),
                     jumps: Vec::new(),
                     log: None,
-                    protocol: sshrust_core::Protocol::Ssh,
+                    protocol: roselet_core::Protocol::Ssh,
                     serial: None,
                     exec: None,
                     local: None,
@@ -242,7 +242,7 @@ impl App {
 pub(crate) mod tests {
     use std::sync::atomic::{AtomicU32, Ordering};
 
-    use sshrust_core::{HostAuth, HostStore};
+    use roselet_core::{HostAuth, HostStore};
 
     use super::*;
     use crate::settings::Settings;
@@ -253,7 +253,7 @@ pub(crate) mod tests {
     pub(crate) fn app() -> App {
         static N: AtomicU32 = AtomicU32::new(0);
         let root = std::env::temp_dir().join(format!(
-            "sshrust-chain-{}-{}",
+            "roselet-chain-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ));
@@ -363,7 +363,7 @@ pub(crate) mod tests {
         if let Ok(store) = &mut app.store {
             // « interne » passe normalement par le bastion.
             store.update(2, |h| {
-                h.protocol = sshrust_core::Protocol::Telnet;
+                h.protocol = roselet_core::Protocol::Telnet;
                 h.port = 23;
             });
         }
@@ -390,7 +390,7 @@ pub(crate) mod tests {
     /// rebond hérité, ni SFTP ni tunnels.
     #[test]
     fn a_serial_host_opens_directly_with_its_line_settings() {
-        use sshrust_core::serial::{Parity, SerialSettings};
+        use roselet_core::serial::{Parity, SerialSettings};
         let line = SerialSettings {
             baud: 115_200,
             parity: Parity::Even,
@@ -399,7 +399,7 @@ pub(crate) mod tests {
         let mut app = app();
         if let Ok(store) = &mut app.store {
             store.update(2, |h| {
-                h.protocol = sshrust_core::Protocol::Serial;
+                h.protocol = roselet_core::Protocol::Serial;
                 h.address = "/dev/ttyUSB0".into();
                 h.port = 0;
                 h.serial = Some(line);

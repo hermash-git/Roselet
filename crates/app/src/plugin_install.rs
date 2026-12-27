@@ -1,17 +1,17 @@
 //! Téléchargement d'un plugin publié sur GitHub (étape 27b), bloquant : appelé dans
 //! `spawn_blocking`. Tout reste en mémoire ; la vérification est faite par
-//! `sshrust_plugin::package`, rien n'est écrit sur le disque avant l'accord de l'utilisateur.
+//! `roselet_plugin::package`, rien n'est écrit sur le disque avant l'accord de l'utilisateur.
 
 use std::io::Read;
 
-use sshrust_plugin::official::{
+use roselet_plugin::official::{
     CATALOG_FILE, Catalog, Listing, MAX_LIST, OFFICIAL_FILE, OfficialList,
 };
-use sshrust_plugin::package::{self, Downloaded, Expect, PackageError, Repo, Verified};
+use roselet_plugin::package::{self, Downloaded, Expect, PackageError, Repo, Verified};
 
 use crate::t;
 
-/// API de GitHub ; `SSHRUST_GITHUB_API` la remplace pour les essais (serveur local, `http`
+/// API de GitHub ; `ROSELET_GITHUB_API` la remplace pour les essais (serveur local, `http`
 /// permis seulement dans ce cas).
 const GITHUB_API: &str = "https://api.github.com/";
 
@@ -25,12 +25,12 @@ pub const OFFICIAL_REPO: &str = "hermash-git/sshrust-plugins";
 pub const PLUGINS_PUBLIC_KEY: Option<&str> =
     Some("RWRk43am3UvFU75+romwhrBuJx4qjKIKUkRgpypVjJAaIlmNdBbRZ4aq");
 
-/// Clé « plugins » utilisée. `SSHRUST_PLUGINS_KEY` la remplace SEULEMENT avec le serveur
-/// d’essai (`SSHRUST_GITHUB_API`) : jamais face au vrai GitHub.
+/// Clé « plugins » utilisée. `ROSELET_PLUGINS_KEY` la remplace SEULEMENT avec le serveur
+/// d’essai (`ROSELET_GITHUB_API`) : jamais face au vrai GitHub.
 pub fn plugins_key() -> Option<String> {
     let (_, test_server) = api_base();
     if test_server
-        && let Ok(key) = std::env::var("SSHRUST_PLUGINS_KEY")
+        && let Some(key) = crate::env::var("ROSELET_PLUGINS_KEY")
         && !key.trim().is_empty()
     {
         return Some(key.trim().to_owned());
@@ -39,8 +39,8 @@ pub fn plugins_key() -> Option<String> {
 }
 
 pub(crate) fn api_base() -> (String, bool) {
-    match std::env::var("SSHRUST_GITHUB_API") {
-        Ok(base) if !base.is_empty() => {
+    match crate::env::var("ROSELET_GITHUB_API") {
+        Some(base) if !base.is_empty() => {
             let base = if base.ends_with('/') {
                 base
             } else {
@@ -173,7 +173,7 @@ pub(crate) fn fetch_from(
     )?;
     let module = get(
         &release.module.url,
-        sshrust_plugin::runtime::MAX_MODULE as u64,
+        roselet_plugin::runtime::MAX_MODULE as u64,
         test_server,
     )?;
     match package::verify(

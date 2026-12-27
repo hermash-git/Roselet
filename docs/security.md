@@ -1,6 +1,6 @@
 **English** · [Français](securite.md)
 
-# SSHRUST: security (review document)
+# Roselet: security (review document)
 
 Status: step 5 is complete: **5a** (russh 0.66.1), **5b** (known_hosts), **5c** (keychain),
 **5d** (locking), **5e** (SSH agent). Later steps that touch security have their own sections
@@ -25,7 +25,7 @@ In the interface, the encrypted vault is called the **keychain**; in the code it
 | Telnet session read or changed on the network | Red "unencrypted" pill that cannot be hidden, no stored secret (action secrets asked every time), no SFTP, tunnels, jump host or automatic reconnection |
 | Serial console used by another program at the same time | Port opened in exclusive mode, released only once both threads have stopped; no change to device rights |
 | Session password (sudo, enable) sent without the user knowing or to another server | Only in the keychain, sent after a gesture only (shortcut, button, palette, click on the proposal), to the session it was made in, without control characters; Telnet asks every time |
-| Plugin that reads secrets, freezes the app or imitates a SSHRUST page | WebAssembly without any import, limits on memory and computing, its own thread, permissions checked by SSHRUST (never a secret), approval tied to the file hash, reserved names and a header it cannot hide |
+| Plugin that reads secrets, freezes the app or imitates a Roselet page | WebAssembly without any import, limits on memory and computing, its own thread, permissions checked by Roselet (never a secret), approval tied to the file hash, reserved names and a header it cannot hide |
 
 Currently out of scope: a compromised local machine (keylogger, reading the process
 memory), host certificate authorities (`@cert-authority`), revocation (`@revoked`).
@@ -37,9 +37,9 @@ Code: `crates/core/src/known_hosts.rs`, `crates/core/src/session.rs` (`Client::c
 
 ### Files
 
-- **`~/.config/sshrust/known_hosts`** (Linux; `SSHRUST_KNOWN_HOSTS` for another file):
-  OpenSSH format, the only file SSHRUST writes.
-- **`~/.ssh/known_hosts`** (`SSHRUST_SSH_KNOWN_HOSTS`): **read-only**, to recognise servers
+- **`~/.config/roselet/known_hosts`** (Linux; `ROSELET_KNOWN_HOSTS` for another file):
+  OpenSSH format, the only file Roselet writes.
+- **`~/.ssh/known_hosts`** (`ROSELET_SSH_KNOWN_HOSTS`): **read-only**, to recognise servers
   already approved with OpenSSH. Hashed names (`HashKnownHosts`) are recognised.
 
 ### Rules (`KnownHosts::check`)
@@ -63,17 +63,17 @@ checked through its public key (no authority is handled).
 2. `known` → continue (secret if needed, then session).
    `unknown` → "First connection to this server" modal: key type, full SHA256 fingerprint,
    "Trust and connect" / "Cancel" (Escape = cancel). Trusting **adds the key that was read**
-   to SSHRUST's file.
+   to Roselet's file.
    `changed` → **blocking** red screen with no accept button by default; it shows the file
    and the standard command `ssh-keygen -R "[host]:port" -f "<file>"` (russh's line numbers
    are wrong after a comment line, so they are not shown).
    **Deliberate replacement** (the user's decision): a secondary red button "Trust the new
    key" appears; it stays disabled until the **exact host name** has been retyped
    (`replace_confirmed`). `KnownHosts::replace` then removes this host's plain-text entries
-   from SSHRUST's file (copy to `<file>.old`, like `ssh-keygen -R`), records the new key, and
+   from Roselet's file (copy to `<file>.old`, like `ssh-keygen -R`), records the new key, and
    the key is checked again. If the old key is in a read-only file (`~/.ssh/known_hosts`),
    the button is offered too (the user's decision, v0.2): that file is not modified (the
-   `ssh-keygen -R` command is shown to clean it up), but a key approved in SSHRUST's file
+   `ssh-keygen -R` command is shown to clean it up), but a key approved in Roselet's file
    **is authoritative** for the host: `check` reads that file first and answers "known"
    without looking at the read-only files. Rationale: this key can only have been written
    there by an explicit decision (trust at the first connection, or replacement after
@@ -83,7 +83,7 @@ checked through its public key (no authority is handled).
    reading and connecting, the connection fails (`UnknownHostKey` / `HostKeyChanged`).
 
 The form's "Test connection" button follows the same rules; "Trust this key" writes the key
-that was read to SSHRUST's file.
+that was read to Roselet's file.
 
 ### Migration from step 4
 
@@ -106,14 +106,14 @@ Code: `crates/vault/src/lib.rs` (core), `crates/app/src/locking.rs` (application
 content is encrypted and authenticated with streaming **ChaCha20-Poly1305**. We wrote no
 format, no nonce handling and no parameters: everything is delegated to age (specified
 format, recoverable with the `age`/`rage` tool). scrypt cost tuned by age for ~1 s:
-**1.2 s** measured here in release (`cargo run --release -p sshrust-vault --example kdf_timing`).
+**1.2 s** measured here in release (`cargo run --release -p roselet-vault --example kdf_timing`).
 When opening, age refuses a cost more than 16 times the machine's (protection against a
 booby-trapped file).
 
 ### File
 
-`~/.config/sshrust/vault.age` (`SSHRUST_VAULT_FILE`), written atomically (temporary file then
-rename), permissions **0600**. On Windows (`%APPDATA%\sshrust\config\vault.age`), Unix bits do
+`~/.config/roselet/vault.age` (`ROSELET_VAULT_FILE`), written atomically (temporary file then
+rename), permissions **0600**. On Windows (`%APPDATA%\roselet\config\vault.age`), Unix bits do
 not exist: the file inherits the user profile's permissions (the user, SYSTEM and
 administrators only), which is equivalent to 0600; it is encrypted anyway. Same for
 `hosts.toml`. Decrypted content: TOML `version` + list of `host_id` / `secret` (passwords and
@@ -150,7 +150,7 @@ by a test (no secret, field name or master password in the bytes).
 ### Locking (5d)
 
 - **Automatic** after **15 minutes** without activity (`AUTO_LOCK_AFTER`;
-  `SSHRUST_AUTO_LOCK_SECS` for testing, minimum 5 s). Activity = key press, click, wheel,
+  `ROSELET_AUTO_LOCK_SECS` for testing, minimum 5 s). Activity = key press, click, wheel,
   including in a field; NOT mouse moves (too frequent) nor session output (which is not a
   human presence).
 - **Manual**: Ctrl+Shift+L or the "Lock now" button of the Keychain page.
@@ -176,7 +176,7 @@ by a test (no secret, field name or master password in the bytes).
 
 Code: `crates/core/src/session.rs` (`authenticate_with_agent`).
 
-- Private keys **stay in the agent**: SSHRUST never reads or receives the key; the agent signs
+- Private keys **stay in the agent**: Roselet never reads or receives the key; the agent signs
   the authentication challenge. No secret is requested or stored.
 - Unix: `SSH_AUTH_SOCK` socket (or an explicit path, used by the tests).
 - Windows: the `SSH_AUTH_SOCK` named pipe if set, otherwise the "OpenSSH Authentication Agent"
@@ -274,7 +274,7 @@ visible text may differ from the address) cannot be trusted.
 
 ## Updates (16)
 
-- Only source: `api.github.com/repos/hermash-git/SSHrust/releases/latest` over HTTPS (rustls,
+- Only source: `api.github.com/repos/hermash-git/Roselet/releases/latest` over HTTPS (rustls,
   bundled Mozilla roots); drafts and pre-releases are never offered; a version is only offered
   if it is NEWER (no downgrade).
 - A package is only offered if a `.minisig` signature is published next to it. The package is
@@ -295,7 +295,7 @@ visible text may differ from the address) cannot be trusted.
   leaked: new key pair, new secret, and a new version of the application that users install
   by hand.
 - Privacy: at most one request a day, can be turned off (Settings › Updates); only the
-  `User-Agent: SSHRUST/<version>` header is sent.
+  `User-Agent: Roselet/<version>` header is sent.
 - Limit: v0.1.0 does not know about updates; v0.2.0 has to be installed by hand once.
 
 ## Post-quantum key exchange — 2026-12-15
@@ -309,7 +309,7 @@ affected by this threat: they only matter at the moment of the connection.
 Code: `crates/core/src/session.rs` (`KEX_ORDER`, `is_post_quantum_kex`, `Algorithms::kex`),
 `crates/app/src/app.rs` (status bar).
 
-- **Hybrid exchanges first** (`KEX_ORDER`, written in SSHRUST rather than taken from russh, so
+- **Hybrid exchanges first** (`KEX_ORDER`, written in Roselet rather than taken from russh, so
   that a russh upgrade cannot change it silently): `mlkem768x25519-sha256` (ML-KEM-768,
   FIPS 203, the OpenSSH 10 default), `sntrup761x25519-sha512` and its older name
   `sntrup761x25519-sha512@openssh.com` (OpenSSH 8.5 to 9.x), then the NIST curve hybrids
@@ -325,7 +325,7 @@ Code: `crates/core/src/session.rs` (`KEX_ORDER`, `is_post_quantum_kex`, `Algorit
   `curve25519`…) followed by a "Post-quantum" badge (green) or "Not post-quantum" (orange).
 - **Libraries** (russh 0.66.1, Apache-2.0): ML-KEM comes from `ml-kem` 0.3 (RustCrypto,
   Apache-2.0 OR MIT, russh default feature `kex-mlkem`); sntrup761 comes from `sntrup-kem`
-  **0.1.0-rc.0** (RustCrypto, MIT OR Apache-2.0, feature `kex-sntrup` turned on by SSHRUST).
+  **0.1.0-rc.0** (RustCrypto, MIT OR Apache-2.0, feature `kex-sntrup` turned on by Roselet).
   The latter is a **release candidate**, pinned by russh, and to our knowledge neither crate has had a
   published independent audit: an accepted risk thanks to the hybrid construction.
 - Strict key exchange (`kex-strict-c-v00@openssh.com`, the fix for the Terrapin attack)
@@ -366,7 +366,7 @@ Code: `crates/terminal/src/log_text.rs` (text extraction), `crates/app/src/sessi
   32 MiB of pending bytes (memory cannot grow without limit), without waiting; if the disk cannot keep up, the missing bytes are counted and the log says
   so (`[N bytes lost…]`). A write error (full disk) stops the log, not the session.
 - **Rotation without deletion**: past the chosen size, output goes to `name.2.log`,
-  `name.3.log`…; SSHRUST never deletes a log.
+  `name.3.log`…; Roselet never deletes a log.
 
 Tests: `log_text::tests` (sequences, UTF-8 split between packets, corrections, full screen,
 endless line), `session_log::tests` (names, 0600 / 0700, reconnection, rotation, full queue),
@@ -420,7 +420,7 @@ another session, before the expected prompt, or into a file in clear text.
 - **Limits**: a server you connected to can still display the expected text to obtain the
   secret; that is the nature of the feature, so only put secrets on hosts you trust. The bytes
   sent go through russh, whose buffers are not wiped (same limit as passwords). An older
-  version of SSHRUST opens a keychain holding action secrets but drops them if it saves it.
+  version of Roselet opens a keychain holding action secrets but drops them if it saves it.
 
 Tests: `logon::tests` (echo ignored, old prompt ignored, delay, regex, secret asked once and
 sent to its session only, cancel and stop), `hosts::tests` (identifiers, inheritance, copy),
@@ -433,7 +433,7 @@ Code: `crates/core/src/telnet.rs` (codec), `crates/app/src/session.rs` (`run_tel
 `crates/core/src/hosts.rs` (`Protocol`).
 
 Threat: Telnet sends everything **in clear text**, passwords included, and authenticates
-nothing: anyone on the path can read and change the traffic. SSHRUST only offers it for
+nothing: anyone on the path can read and change the traffic. Roselet only offers it for
 devices that do not speak SSH, and never lets it look like a protected session.
 
 - **Warning that cannot be hidden**: a red "Telnet · unencrypted" pill in the session header,
@@ -475,8 +475,8 @@ administrator access to the device and the port can be held or read by another p
 computer.
 
 - **Library**: `serialport` 4.10 (MPL-2.0, maintained), built **without libudev**: on Linux
-  the port list is read from `/sys/class/tty` (SSHRUST checks the folder exists, the library
-  panics otherwise). MPL-2.0 is a per-file licence: SSHRUST uses the crate unchanged, which is
+  the port list is read from `/sys/class/tty` (Roselet checks the folder exists, the library
+  panics otherwise). MPL-2.0 is a per-file licence: Roselet uses the crate unchanged, which is
   compatible with `MIT OR Apache-2.0`.
 - **Exclusive access**: the port is opened in exclusive mode (`TIOCEXCL` and `flock` on Unix),
   so another program cannot read or write it at the same time; a busy port gives a clear error.
@@ -487,7 +487,7 @@ computer.
   cable is local), unlike Telnet.
 - **Neutral pill** "Serial · 9600 8N1" in the session header, the status bar and the host card,
   so the line settings are always visible.
-- **Permissions**: SSHRUST never changes the rights of a device. On Linux a refused port gives a
+- **Permissions**: Roselet never changes the rights of a device. On Linux a refused port gives a
   message suggesting the `dialout` group.
 - **Limits**: line settings outside 5 to 8 data bits or 1 to 2 stop bits are refused (file
   edited by hand). The session log, if enabled, records the console like an SSH session. Not
@@ -529,7 +529,7 @@ sent without the user knowing, shown on screen, or written in clear text on disk
   then `\r` if asked, in a buffer wiped after use (`Command::WriteSecret`, `Zeroizing`).
 - **Telnet**: the password crosses the network in clear text; it is asked at **every** use,
   never taken from the keychain nor remembered, and the prompt shows the "clear text" warning.
-- **Limits**: SSHRUST cannot know whether the server echoes what is typed; if it does (a prompt
+- **Limits**: Roselet cannot know whether the server echoes what is typed; if it does (a prompt
   look-alike printed by a program), the password appears on screen. A server can print a
   password prompt on purpose: it then gets a *proposal*, never the password without a click.
   The detection ignores prompts drawn with cursor movements that leave the cursor elsewhere.
@@ -553,14 +553,14 @@ guide: [plugins.md](plugins.md). Installing from GitHub, signatures and official
 the next section (27b).
 
 Threats: a plugin that reads secrets, touches files or the network, freezes or fills the app,
-or imitates a SSHRUST page to make the user type a password.
+or imitates a Roselet page to make the user type a password.
 
 - **Sandbox**: a plugin is a WebAssembly module run by the `wasmi` interpreter. A module with
   **any import** is refused: it has no function to call outside itself (no file, network,
   clock, randomness, process). Also refused: a start function, several memories, a module over
   32 MB; SIMD and 64-bit memory are not compiled in.
-- **Message machine**: SSHRUST sends an event, the plugin answers with a page *described* in
-  JSON and requests. SSHRUST checks each request against the granted permissions, then runs it
+- **Message machine**: Roselet sends an event, the plugin answers with a page *described* in
+  JSON and requests. Roselet checks each request against the granted permissions, then runs it
   itself; a refused request is answered "refused" to the plugin and shown on its page.
 - **Limits** (going past one stops the plugin, with the reason on its page): 64 MiB of memory,
   a fuel count of about 1 s of computing per event on a Raspberry Pi 5 (an endless loop is
@@ -571,16 +571,16 @@ or imitates a SSHRUST page to make the user type a password.
   a secret, a key path, an authentication method nor a fingerprint) and `storage` (1 MiB, its
   own JSON file in 0600). Nothing else exists in 0.1: no session, no keychain, no network.
 - **Approval**: a new plugin does not run. The user allows it on the Plugins page, with one
-  switch per permission and a red "unofficial, SSHRUST is not responsible" box. The approval is
+  switch per permission and a red "unofficial, Roselet is not responsible" box. The approval is
   kept in `plugins.toml` (0600, next to `hosts.toml`) **with the SHA-256 of `plugin.wasm`**: a
   changed file stops the plugin until it is allowed again, and the file is re-read and its hash
   re-checked right before loading. A permission the user removed is not asked again; a new one
   asked by the plugin needs a new approval. A plugin can be disabled or forgotten.
 - **Against imitation**: plugin sections sit under a "PLUGINS" label in the sidebar (2 per
-  plugin at most); names of SSHRUST pages and words like Vault / Keychain / Password are
+  plugin at most); names of Roselet pages and words like Vault / Keychain / Password are
   reserved (case and accents ignored) for plugin names and section titles; each plugin page has
-  a header drawn by SSHRUST, outside the plugin's area, that the plugin cannot hide: name,
-  version, "Unofficial plugin", author, "SSHRUST is not responsible", link to its settings. The
+  a header drawn by Roselet, outside the plugin's area, that the plugin cannot hide: name,
+  version, "Unofficial plugin", author, "Roselet is not responsible", link to its settings. The
   status bar says the plugin sees no secret. There is **no password field** in 0.1.
 - **Limits**: a plugin can still draw a look-alike dialog *inside* its page (the header stays
   above it). The computing limit is counted in instructions: on a faster computer a plugin
@@ -633,8 +633,8 @@ vulnerable version brought back, a community plugin passing as official.
 - **Updates**: checked at startup at most once a day (with the app's update setting) or on
   demand; installing an update goes through the same confirmation, and a **new** permission is
   asked again. An official plugin still runs in the sandbox with only the granted permissions.
-- **Test override**: `SSHRUST_GITHUB_API` (the only way to use `http`) and
-  `SSHRUST_PLUGINS_KEY`, honoured **only** together with `SSHRUST_GITHUB_API`; never against the
+- **Test override**: `ROSELET_GITHUB_API` (the only way to use `http`) and
+  `ROSELET_PLUGINS_KEY`, honoured **only** together with `ROSELET_GITHUB_API`; never against the
   real GitHub.
 - **Limits**: the first installation trusts the key it finds (like the first connection to a
   host). If the "plugins" key leaks, every official plugin is exposed until the app embeds a new
@@ -660,7 +660,7 @@ prompts appear or reaching a secret, a plugin flooding the app.
   by hand in the plugin card, which says plainly that Docker access is root access. The plugin's
   thread checks the permission and the host before anything leaves it; revoking the permission
   forgets the hosts; a host cannot be ticked without the permission.
-- **SSHRUST opens the connection**: same flow as a tab (host key confirmed or blocked, secret
+- **Roselet opens the connection**: same flow as a tab (host key confirmed or blocked, secret
   from the vault or a prompt, jump hosts). The plugin only sends a method, a path and a JSON body:
   never a command, an address or a secret. A new connection is only started while the plugin's
   page or window is shown; otherwise the request fails without any prompt.
@@ -668,7 +668,7 @@ prompts appear or reaching a secret, a plugin flooding the app.
   segment, 2,048 characters, body 1 MiB. Replies are bounded (512 KiB), streams grouped and
   capped (64 KiB per 250 ms, the rest counted as skipped), 16 requests and 4 streams per plugin.
   A reply for an older launch of the plugin is dropped.
-- **Limits**: the socket path is `/var/run/docker.sock` (test override `SSHRUST_DOCKER_SOCKET`).
+- **Limits**: the socket path is `/var/run/docker.sock` (test override `ROSELET_DOCKER_SOCKET`).
   A server with `AllowStreamLocalForwarding no`, or a user without access to the socket, gets an
   error for now (fallback on the `docker` command in 28c). Checked only against a fake daemon
   through the test OpenSSH, never against a real Docker.
@@ -681,31 +681,57 @@ id, missing socket), `worker::docker_requests_go_out_only_for_ticked_hosts`,
 
 ## Docker fallback and sudo (28c-1) — 2026-12-23, to be reviewed
 
-- **Route chosen once per connection, before any request:** the socket (`direct-streamlocal`); if the server refuses it, `docker system dial-stdio` run over SSH (Docker 18.09+), which carries the **same API** on stdin/stdout, so the plugin requests are checked exactly as before; if the daemon refuses the user (`permission denied`), `sudo -n docker system dial-stdio` (works only without a password); if sudo wants a password, SSHRUST asks.
-- **The plugin never chooses the route and never sees the password.** The question "Use sudo for Docker?" is a SSHRUST window (red box: root access, password for this connection only, Cancel = Docker without sudo); at most 3 passwords per connection; no answer within 5 minutes = no sudo. A saved password of the host (step 25) can be used with one click, only if it is known without a prompt (remembered or open keychain).
+- **Route chosen once per connection, before any request:** the socket (`direct-streamlocal`); if the server refuses it, `docker system dial-stdio` run over SSH (Docker 18.09+), which carries the **same API** on stdin/stdout, so the plugin requests are checked exactly as before; if the daemon refuses the user (`permission denied`), `sudo -n docker system dial-stdio` (works only without a password); if sudo wants a password, Roselet asks.
+- **The plugin never chooses the route and never sees the password.** The question "Use sudo for Docker?" is a Roselet window (red box: root access, password for this connection only, Cancel = Docker without sudo); at most 3 passwords per connection; no answer within 5 minutes = no sudo. A saved password of the host (step 25) can be used with one click, only if it is known without a prompt (remembered or open keychain).
 - **The password:** `Zeroizing`, written as the first line of `sudo -k -S -p '' docker system dial-stdio`, then the HTTP request. `-k`: sudo always reads the password, so it is never handed to Docker as request bytes (with a cached sudo timestamp, the line would otherwise reach the daemon). It is kept in memory **for the connection** (each request runs sudo again; one sudo authentication per request in the server logs) and forgotten with it; "Remember for this session" keeps it until the keychain locks, never on disk, never in the vault. `Debug` of the route and of the answer hides it. Same limit as for every password: russh copies the bytes into its own buffers (not wiped).
 - **Errors** of `docker` and `sudo` are classified from their error output (first line, 300 characters at most, 4 KiB read): password needed, password refused, permission denied, no `dial-stdio`, other.
 - **Test tools only** (never distributed): fake `docker` (`docker/docker/fake-docker`, `dial-stdio` to the fake daemon, "denied" mode) and fake `sudo` (`-n`, `-k`, `-S`, `-p`). Not verified: a real Docker, a real sudo (PAM, `requiretty`, `timestamp_type`).
 
 ## Docker compose and shell in a container (28c-2) — 2026-12-24, to be reviewed
 
-- **`docker compose` (API 0.3) is a closed list:** `ls`, `up -d`, `down`, `restart`, `pull`. The plugin gives only the action, the project and its compose files; it never writes a command line. SSHRUST checks the project name (`[a-z0-9][a-z0-9_-]*`, 128 characters), the files (absolute paths, no control character, 8 at most), then **quotes every argument** (`'…'`, a `'` becoming `'\''`) and runs `docker compose …` on the host's Docker connection, through `sudo` exactly as the route of 28c-1 says (password on stdin, never in the command). A booby-trapped name such as `; rm -rf /` is refused before anything reaches the server (tested). Output: 512 KiB at most for each of stdout and stderr, 15 minutes at most; a failing command is not an error, its exit code and error output go back to the plugin.
-- **"Shell in the container" (`docker_shell`, API 0.3):** the plugin only asks. SSHRUST checks the container name (`[A-Za-z0-9][A-Za-z0-9_.-]*`), refuses if the plugin's page is not shown or another window is open, then shows **its own confirmation** ("Open a shell in “web” on docker?", with the plugin's name). Only after "Open the shell" does it open a **normal terminal tab** through the usual connection path (host key, secret, jump hosts), whose PTY runs `docker exec -it '<container>' sh -c 'command -v bash … && exec bash || exec sh'` instead of the login shell. **The plugin does not see this terminal** (nothing typed or shown goes back to it). On a sudo route the command starts with plain `sudo`: sudo asks its password **in the terminal**, and the password bar of step 25 can type it; SSHRUST never types it for the plugin. A reconnection runs the command again. Cancelling the host's secret prompt forgets the pending tab, so a later connection does not become a container shell.
+- **`docker compose` (API 0.3) is a closed list:** `ls`, `up -d`, `down`, `restart`, `pull`. The plugin gives only the action, the project and its compose files; it never writes a command line. Roselet checks the project name (`[a-z0-9][a-z0-9_-]*`, 128 characters), the files (absolute paths, no control character, 8 at most), then **quotes every argument** (`'…'`, a `'` becoming `'\''`) and runs `docker compose …` on the host's Docker connection, through `sudo` exactly as the route of 28c-1 says (password on stdin, never in the command). A booby-trapped name such as `; rm -rf /` is refused before anything reaches the server (tested). Output: 512 KiB at most for each of stdout and stderr, 15 minutes at most; a failing command is not an error, its exit code and error output go back to the plugin.
+- **"Shell in the container" (`docker_shell`, API 0.3):** the plugin only asks. Roselet checks the container name (`[A-Za-z0-9][A-Za-z0-9_.-]*`), refuses if the plugin's page is not shown or another window is open, then shows **its own confirmation** ("Open a shell in “web” on docker?", with the plugin's name). Only after "Open the shell" does it open a **normal terminal tab** through the usual connection path (host key, secret, jump hosts), whose PTY runs `docker exec -it '<container>' sh -c 'command -v bash … && exec bash || exec sh'` instead of the login shell. **The plugin does not see this terminal** (nothing typed or shown goes back to it). On a sudo route the command starts with plain `sudo`: sudo asks its password **in the terminal**, and the password bar of step 25 can type it; Roselet never types it for the plugin. A reconnection runs the command again. Cancelling the host's secret prompt forgets the pending tab, so a later connection does not become a container shell.
 - **Test tools only:** the fake `docker` now also answers `compose ls/up/down/restart/pull` and `exec -it` (refused without a terminal, like the real one) and logs the arguments it received (`run/fakedocker-calls.log`), which proves that a path with a quote and spaces arrives as ONE argument. Not verified: a real Docker and a real `docker compose` plugin.
+
+## Compose files edited by a plugin (33) — 2026-12-26, to be reviewed
+
+Code: `crates/core/src/stack_file.rs` (read and write), `crates/app/src/stacks.rs` (which files are allowed), `docker_cli.rs` (`config`, `draft`, options). Threats: a plugin reaching another file of the server, a file lost or half written, a secret leaking.
+
+- **New permission `docker.files`, off until you allow it**, on top of `docker` and only on the hosts ticked for Docker. It does not add much power (Docker access is already root access), but it says plainly that the plugin reads the `.env`, which often holds passwords: they are given to the plugin, which has no network of its own.
+- **The plugin names a file, Roselet decides**: before each read or write Roselet runs `docker compose ls` itself and accepts only an absolute `.yml` / `.yaml` path listed for that project, or the `.env` next to one of them. Anything else is refused without touching the server's files. Projects removed by `down` stay allowed until the connection closes. Limit: whoever can create containers on the server can choose what `compose ls` lists (it comes from container labels), but only with these file names.
+- **Paths of a tool in a container** (Dockhand, Portainer…): the path Docker lists may exist only inside that tool's container. Roselet then reads the container list itself, translates the allowed path through the mounts (no `..`, 8 containers at most, running ones first) and opens the file only if exactly one is found, otherwise it refuses. The rest of the path and the file name stay those of the listed file; the real path is shown on the page. Limit: whoever can create containers chooses the mounts, so can choose the folder (they already have root through Docker).
+- **sudo for a folder reserved to root**: tried without a password first; if sudo wants one, Roselet asks in its own window (3 tries). The password is checked with a command that does nothing, wiped from memory at the end of the connection, never given to the plugin nor written. "Cancel" leaves the file closed. When a stack's files are only readable through sudo, its `docker compose` commands also run with sudo, so with root's registry logins, not yours.
+- **Fixed commands**: the scripts are Roselet's own, arguments quoted, content on standard input. Only regular files, UTF-8, 60 KiB at most. Tried as the user first, then through Docker's sudo route (or `sudo -n`). The first line of the input must be a marker, so that a password sudo did not ask for never ends up in a file; the password is also removed from any output.
+- **Never a silent overwrite**: a write carries the SHA-256 of the text that was read; if the file is different on the server, nothing is written and the plugin is told. The new text is first copied entirely to a temporary file and counted, the old one is kept aside, then the file is written in place (owner, mode and links kept). If that last step fails the old text is put back, or its place is given. A new `.env` is created with mode 600. Limit: a change made by someone else in the short time between the check and the write (one exchange with the server) is not seen.
+- **Checking a draft** (`compose config -q`) gives the text on standard input and writes nothing; the output is only the errors, not the resolved file.
+- **Display**: the Docker plugin hides the values of the `.env` until you ask, and never repeats a value in a message. Undo history and text stay in memory only, for 8 editors at most.
+
+Tests: `stack_file` (in place, conflict, mode, refused files, sudo, password never in a file) and `docker_link::{a_stack_is_read_checked_saved_and_deployed_live, stacks_of_a_tool_in_a_container_are_opened_where_they_really_are}` through the test sshd with a fake `docker` and a fake `sudo`. Not verified: a real Docker, a real sudo, a real Dockhand.
+
+## Images, volumes and networks in the Docker plugin (34) — 2026-12-26, to be reviewed
+
+- **Followed POST** (`docker_stream` with `post`, API 0.5): same permission, same ticked hosts, same check of the path as every Docker request; no body. Cancelling closes the channel. It adds no power: a plugin could already send any POST, only with an answer limited to 512 KiB.
+- **Browsing a volume starts a container on the server**, because Docker has no request to read a volume. It is made by the plugin through the usual requests, only after a click on "Browse": `busybox` or `alpine` already on the server (otherwise the download of `busybox` is offered, never started alone), volume mounted **read only**, no network, read-only root, every capability dropped except `DAC_READ_SEARCH` (read files of any owner), `no-new-privileges`, 32 processes. It is deleted when you close, change tab or host; if Roselet is cut, it stops and deletes itself after 10 minutes. Deleting it never deletes a volume.
+- **Two fixed commands** run in it: list a folder, read the first 32 KiB of a regular file. The path is an argument of its own, never pasted in the command (tried with quotes, `$(…)` and spaces through a real busybox); links and pipes are not opened; names with a line break or control characters cannot be opened. The content of a file you open is given to the plugin.
+- **Deletions**: always confirmed, never forced (Docker refuses what is still used), and impossible until the plugin has read which containers use what. Volumes are deleted one by one from the list shown, not by `prune`, whose rule changes between Docker versions. Limit: a volume whose stack was removed by `down` looks unused; the page says so.
+- **Not shown**: values of an image's variables, password in the options of a network share. Build arguments written in the history of an image are shown, as `docker history` does.
+- **Registries**: Roselet sends no credentials; the server contacts the registry itself, only when you check or download.
+
+Tests: plugin (78) with recorded answers, `docker_link` for the followed POST (1 MB through the test sshd). Not verified: a real Docker, a real registry.
 
 ## Tailscale status and proposed hosts (29) — 2026-12-24, to be reviewed
 
-- **SSHRUST runs the command, not the plugin:** `tailscale.read` makes SSHRUST run a fixed command, `tailscale status --json`, with no argument coming from the plugin, on THIS computer (Tailscale runs locally; nothing goes through a server). The program is the first `tailscale` found in `PATH`, then the usual Windows and macOS locations (`SSHRUST_TAILSCALE` overrides it for tests). 10 s at most, 8 MiB of output read at most, no console window on Windows.
+- **Roselet runs the command, not the plugin:** `tailscale.read` makes Roselet run a fixed command, `tailscale status --json`, with no argument coming from the plugin, on THIS computer (Tailscale runs locally; nothing goes through a server). The program is the first `tailscale` found in `PATH`, then the usual Windows and macOS locations (`ROSELET_TAILSCALE` overrides it for tests). 10 s at most, 8 MiB of output read at most, no console window on Windows.
 - **Filtered data:** the plugin receives only the state, the MagicDNS suffix and, for each machine, id, name, MagicDNS name, Tailscale addresses (8 at most), OS, online, ACL tags and last seen; every text is cut to 256 characters with control characters removed (an escape sequence in a host name does not pass, tested). Node keys, the login URL (`AuthURL`), users and accounts are never given (tested on a sample answer).
-- **Hosts are only added, after a SSHRUST window, every time:** `hosts.propose` gives a list; SSHRUST checks each entry (address = DNS name or IP only: `-oProxyCommand=…`, spaces, `;`, paths and escape sequences are refused, tested), sets aside addresses already in the host list (checked again when you confirm), and shows its own window listing names, addresses and tags, with the target folder. Nothing is written before "Add"; "Cancel" adds nothing. A plugin cannot delete or change a host, and its page must be shown with no other window open (a background plugin cannot make a window pop up).
+- **Hosts are only added, after a Roselet window, every time:** `hosts.propose` gives a list; Roselet checks each entry (address = DNS name or IP only: `-oProxyCommand=…`, spaces, `;`, paths and escape sequences are refused, tested), sets aside addresses already in the host list (checked again when you confirm), and shows its own window listing names, addresses and tags, with the target folder. Nothing is written before "Add"; "Cancel" adds nothing. A plugin cannot delete or change a host, and its page must be shown with no other window open (a background plugin cannot make a window pop up).
 - **New hosts are ordinary hosts:** folder named after the plugin, authentication and user inherited from that folder (else the local user), port 22, **no host key**: the first connection shows the usual confirmation. If you made a folder with the same name, its settings (jump host, user) apply to these hosts too: the window names the folder.
-- **Badge:** a text of 24 characters at most next to the plugin's sections, coloured by SSHRUST; it is under the "PLUGINS" separator like the sections, so it cannot pass for a SSHRUST page.
+- **Badge:** a text of 24 characters at most next to the plugin's sections, coloured by Roselet; it is under the "PLUGINS" separator like the sections, so it cannot pass for a Roselet page.
 - **Test tool only:** `docker/tailscale/fake-tailscale` (answers `status --json` from a file, "daemon down" and "stopped" modes). Not verified: a real Tailscale (none in the test container), Windows and macOS locations.
 
 ## Local terminal (30) — 2026-12-24, to be reviewed
 
 - **No network, no secret:** a local tab runs a shell of THIS computer in a pseudo-terminal (`openpty` on Linux and macOS, ConPTY on Windows, through `alacritty_terminal`); it has no host, no host key, no saved password, no logon action, no button bar, no SFTP, no tunnel and no jump host. Saved passwords and logon secrets are never offered to it.
-- **Which program:** the "Local shell" setting (program then arguments, split on spaces, no shell interpretation), else `$SHELL` as a login shell (`-l`) or `/bin/sh` on Linux, the user's login shell on macOS, PowerShell then `cmd.exe` on Windows. It runs with your rights, in your home folder, with `TERM=xterm-256color`; SSHRUST adds no other privilege.
+- **Which program:** the "Local shell" setting (program then arguments, split on spaces, no shell interpretation), else `$SHELL` as a login shell (`-l`) or `/bin/sh` on Linux, the user's login shell on macOS, PowerShell then `cmd.exe` on Windows. It runs with your rights, in your home folder, with `TERM=xterm-256color`; Roselet adds no other privilege.
 - **Plugins cannot reach it:** no plugin request opens, reads or types into a local tab.
 - **Shared typing:** a local tab in a pane receives shared typing like any other session (red banner and frames as usual).
 - **Log:** only with "Log every session", in the usual log folder (`local-<shell>_…`, 0600); a shell can show sensitive data like any session.
@@ -726,6 +752,22 @@ id, missing socket), `worker::docker_requests_go_out_only_for_ticked_hosts`,
   forgotten at the next unlock, unless the host is back in the list.
 - Limit: a tick inherited **before** this version cannot be told from a chosen one. Check the hosts
   ticked in the Docker plugin's card once.
+
+## Data copied from SSHRUST to Roselet (36b) — 2026-12-26, to be reviewed
+
+At the first start under the new name, the `sshrust` folders (hosts, encrypted vault,
+`known_hosts`, settings, plugins and their data) are copied to `roselet` (`app_dirs.rs`).
+
+- The copy is made in a side folder, then renamed in one go: an interrupted copy is never taken
+  for a complete one. File permissions are kept (0600), new folders are 0700.
+- If the copy fails, the old folder is used for this run and a message says so. Starting empty
+  would drop the approved host keys: every server would look unknown again, and a changed key
+  would no longer be blocked.
+- The vault is copied encrypted; nothing is decrypted.
+- **The old folder stays.** Its vault keeps the master password it had: changing the password in
+  Roselet does not change the old copy. Delete the old folder once Roselet works for you.
+- After the copy the two folders are independent: a host key approved in one is unknown to the
+  other.
 
 ## Folders and inherited settings (22) — 2026-12-15
 
@@ -781,8 +823,8 @@ host's own value winning, jump loops refused, snippet deletion cleaning folder b
 - `locking.rs`: write queue (never two at once, replays the latest state), exact inactivity
   delay (and a clock going backwards), bounded check interval.
 - `known_hosts.rs` (10): known / unknown / other types, changed key in the read-only file,
-  "changed" wins over "known" unless approved in SSHRUST's file (which is authoritative),
-  hashed names, writes limited to SSHRUST's file, missing files, unreadable entry = error,
+  "changed" wins over "known" unless approved in Roselet's file (which is authoritative),
+  hashed names, writes limited to Roselet's file, missing files, unreadable entry = error,
   `ssh-keygen -R` command, replacement (other hosts kept, `.old` backup, read-only files never
   modified, replaced key accepted despite the old one in OpenSSH's file).
 - `app.rs`: replacement confirmation (exact name, case included, never empty).
@@ -794,5 +836,5 @@ host's own value winning, jump loops refused, snippet deletion cleaning folder b
 
 ```bash
 cargo test --workspace
-SSHRUST_TEST_FP=$(docker exec sshrust-test ssh-keygen -lf /config/ssh_host_keys/ssh_host_ed25519_key.pub | awk '{print $2}') cargo test --workspace -- --include-ignored
+ROSELET_TEST_FP=$(docker exec sshrust-test ssh-keygen -lf /config/ssh_host_keys/ssh_host_ed25519_key.pub | awk '{print $2}') cargo test --workspace -- --include-ignored
 ```

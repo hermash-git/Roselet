@@ -6,13 +6,13 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use sshrust_plugin::api::{HostInfo, Permission, Request, View};
-use sshrust_plugin::worker::Start;
-use sshrust_plugin::{Output, Refusal, RunError, Stop, Storage, Worker};
+use roselet_plugin::api::{HostInfo, Permission, Request, View};
+use roselet_plugin::worker::Start;
+use roselet_plugin::{Output, Refusal, RunError, Stop, Storage, Worker};
 
 fn temp_dir(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "sshrust-plugin-worker-{}-{name}",
+        "roselet-plugin-worker-{}-{name}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);

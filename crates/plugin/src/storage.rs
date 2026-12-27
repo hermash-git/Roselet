@@ -1,5 +1,5 @@
 //! Petites données propres à un plugin (permission `storage`) : clé → texte, 1 Mio au plus,
-//! dans `<données>/sshrust/plugin-data/<id>/storage.json` (0600, écriture atomique).
+//! dans `<données>/roselet/plugin-data/<id>/storage.json` (0600, écriture atomique).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

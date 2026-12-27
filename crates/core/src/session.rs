@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use russh::keys::{PrivateKeyWithHashAlg, PublicKey, PublicKeyOrCertificate};
+use russh::keys::{HashAlg, PrivateKeyWithHashAlg, PublicKey, PublicKeyOrCertificate};
 use russh::{client, kex};
 use zeroize::Zeroizing;
 
@@ -214,13 +214,7 @@ impl Session {
             }
             Auth::Key { path, passphrase } => {
                 let key = load_key(path, passphrase.as_ref().map(|p| p.as_str()))?;
-                let (mut handle, slots) = open_transport(target, options, route).await?;
-                let key = PrivateKeyWithHashAlg::new(Arc::new(key), None);
-                let result = handle
-                    .authenticate_publickey(target.user.as_str(), key)
-                    .await?;
-                ensure_success(result.success(), target, AuthMethod::PublicKey)?;
-                Ok(Self::new(handle, slots, target))
+                authenticate_with_key(target, key, options, route).await
             }
             Auth::Agent { socket } => {
                 authenticate_with_agent(target, socket.as_deref(), options, route).await
@@ -358,6 +352,40 @@ async fn connect_agent(_socket: Option<&Path>) -> Result<Agent> {
     Err(Error::Agent(AgentProblem::Unsupported))
 }
 
+/// Se présente avec une clé déjà lue : une clé illisible échoue donc sans trafic réseau.
+async fn authenticate_with_key(
+    target: &Target,
+    key: russh::keys::PrivateKey,
+    options: ConnectOptions,
+    route: Route<'_>,
+) -> Result<Session> {
+    let (mut handle, slots) = open_transport(target, options, route).await?;
+    let hash_alg = rsa_hash(&handle, key.algorithm()).await;
+    let key = PrivateKeyWithHashAlg::new(Arc::new(key), hash_alg);
+    let result = handle
+        .authenticate_publickey(target.user.as_str(), key)
+        .await?;
+    ensure_success(result.success(), target, AuthMethod::PublicKey)?;
+    Ok(Session::new(handle, slots, target))
+}
+
+/// Signature à utiliser pour une clé RSA : SHA-2 si le serveur l'annonce. Sans cela russh
+/// signe en SHA-1, que les serveurs OpenSSH refusent depuis la version 8.8.
+async fn rsa_hash(
+    handle: &client::Handle<Client>,
+    algorithm: russh::keys::Algorithm,
+) -> Option<HashAlg> {
+    if !algorithm.is_rsa() {
+        return None;
+    }
+    handle
+        .best_supported_rsa_hash()
+        .await
+        .ok()
+        .flatten()
+        .flatten()
+}
+
 /// Authentification par agent : chaque clé de l'agent est proposée jusqu'à acceptation.
 async fn authenticate_with_agent(
     target: &Target,
@@ -376,16 +404,7 @@ async fn authenticate_with_agent(
     let (mut handle, slots) = open_transport(target, options, route).await?;
     for identity in identities {
         let key = identity.public_key().into_owned();
-        let hash_alg = if key.algorithm().is_rsa() {
-            handle
-                .best_supported_rsa_hash()
-                .await
-                .ok()
-                .flatten()
-                .flatten()
-        } else {
-            None
-        };
+        let hash_alg = rsa_hash(&handle, key.algorithm()).await;
         let result = handle
             .authenticate_publickey_with(target.user.as_str(), key, hash_alg, &mut agent)
             .await

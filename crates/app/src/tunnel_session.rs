@@ -13,7 +13,7 @@ use std::time::Duration;
 use iced::Subscription;
 use iced::futures::channel::mpsc::Sender;
 use iced::futures::{SinkExt, Stream};
-use sshrust_core::{CloseReason, Tunnel, TunnelSpec};
+use roselet_core::{CloseReason, Tunnel, TunnelSpec};
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use crate::session::{self, Connection, SecretSlot};
@@ -83,7 +83,7 @@ async fn run(
     connection: &Connection,
     secret: &SecretSlot,
     output: &mut Sender<(u64, TunnelEvent)>,
-) -> sshrust_core::Result<()> {
+) -> roselet_core::Result<()> {
     let session = session::open(connection, secret).await?;
     let (commands, mut orders) = unbounded_channel();
     let _ = output.send((host_id, TunnelEvent::Ready(commands))).await;
@@ -165,7 +165,7 @@ async fn run(
 mod tests {
     use super::*;
     use iced::futures::StreamExt;
-    use sshrust_core::{HostAuth, HostKeyPolicy, Target, TunnelKind, Zeroizing};
+    use roselet_core::{HostAuth, HostKeyPolicy, Target, TunnelKind, Zeroizing};
     use tokio::io::AsyncReadExt;
 
     /// La tâche de l'application, sans fenêtre : démarrer un tunnel -L par ordre, y faire
@@ -173,7 +173,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "nécessite le conteneur Docker"]
     async fn task_starts_reports_and_stops_a_tunnel() {
-        let fingerprint = std::env::var("SSHRUST_TEST_FP").expect("SSHRUST_TEST_FP");
+        let fingerprint = std::env::var("ROSELET_TEST_FP").expect("ROSELET_TEST_FP");
         let connection = Connection {
             host_id: 1,
             target: Target {
@@ -185,7 +185,7 @@ mod tests {
             auth: HostAuth::Password,
             jumps: Vec::new(),
             log: None,
-            protocol: sshrust_core::Protocol::Ssh,
+            protocol: roselet_core::Protocol::Ssh,
             serial: None,
             exec: None,
             local: None,

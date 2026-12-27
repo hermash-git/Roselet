@@ -1,14 +1,14 @@
 //! Mesure du coût réel (scrypt, réglé par age) de la création et de l'ouverture du coffre.
 //!
-//! `cargo run --release -p sshrust-vault --example kdf_timing`
+//! `cargo run --release -p roselet-vault --example kdf_timing`
 
 use std::time::Instant;
 
-use sshrust_vault::Vault;
-use sshrust_vault::secrecy::SecretString;
+use roselet_vault::Vault;
+use roselet_vault::secrecy::SecretString;
 
 fn main() {
-    let dir = std::env::temp_dir().join(format!("sshrust-kdf-timing-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("roselet-kdf-timing-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("vault.age");
     let _ = std::fs::remove_file(&path);

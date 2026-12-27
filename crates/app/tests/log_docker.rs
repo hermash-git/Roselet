@@ -3,14 +3,14 @@
 //! reçu vers `SessionLog::write`). Le journal est lisible, sans aucune séquence ANSI, en
 //! 0600, et un flot de 20 Mo n'est pas ralenti par l'écriture (débit mesuré avec et sans).
 //!
-//! `SSHRUST_TEST_FP=SHA256:… cargo test -p sshrust-app --test log_docker -- --ignored --nocapture`
+//! `ROSELET_TEST_FP=SHA256:… cargo test -p roselet-app --test log_docker -- --ignored --nocapture`
 
 use std::time::{Duration, Instant};
 
-use sshrust_app::session_log::{LogSpec, SessionLog};
-use sshrust_app::theme::Theme;
-use sshrust_core::{Auth, HostKeyPolicy, Session, Shell, ShellEvent, Target, Zeroizing};
-use sshrust_terminal::Engine;
+use roselet_app::session_log::{LogSpec, SessionLog};
+use roselet_app::theme::Theme;
+use roselet_core::{Auth, HostKeyPolicy, Session, Shell, ShellEvent, Target, Zeroizing};
+use roselet_terminal::Engine;
 
 fn target() -> Target {
     Target {
@@ -18,16 +18,16 @@ fn target() -> Target {
         port: 2222,
         user: "test".into(),
         host_key: HostKeyPolicy::Fingerprint(
-            std::env::var("SSHRUST_TEST_FP")
+            std::env::var("ROSELET_TEST_FP")
                 .ok()
                 .filter(|fp| !fp.is_empty())
-                .expect("SSHRUST_TEST_FP absente ou vide (voir docker/README.md)"),
+                .expect("ROSELET_TEST_FP absente ou vide (voir docker/README.md)"),
         ),
     }
 }
 
 fn spec(name: &str) -> LogSpec {
-    let dir = std::env::temp_dir().join(format!("sshrust-log-docker-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("roselet-log-docker-{}", std::process::id()));
     LogSpec {
         path: dir.join(name),
         timestamps: true,

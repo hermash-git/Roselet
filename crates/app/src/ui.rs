@@ -729,35 +729,16 @@ fn panel(t: &Theme, radius: f32) -> container::Style {
     }
 }
 
-/// Logo : carré sarcelle arrondi avec l'invite `>_`, puis « SSHRUST » si `with_name`.
+/// Logo (`logo.rs`), puis « Roselet » si `with_name`.
 pub fn logo<'a, M: 'a>(t: &Theme, size: f32, with_name: bool) -> Element<'a, M> {
     let c = t.colors;
-    let mark = container(
-        text(">_")
-            .size(size * 0.45)
-            .font(Font {
-                weight: font::Weight::Bold,
-                ..fonts::MONO
-            })
-            .color(c.on_primary),
-    )
-    .width(size)
-    .height(size)
-    .center(size)
-    .style(move |_| container::Style {
-        background: Some(Background::Color(c.primary)),
-        border: Border {
-            radius: (size * 0.28).into(),
-            ..Border::default()
-        },
-        ..container::Style::default()
-    });
+    let mark = crate::logo::mark(size);
     if !with_name {
-        return mark.into();
+        return mark;
     }
     row![
         mark,
-        text("SSHRUST")
+        text("Roselet")
             .size(t.text.xl)
             .font(Font {
                 weight: font::Weight::Bold,
@@ -830,7 +811,7 @@ pub fn danger_box<'a, M: 'a>(t: &Theme, content: impl text::IntoFragment<'a>) ->
 /// Pastille neutre d'une session série : « Série · 9600 8N1 ».
 pub fn serial_pill<'a, M: 'a>(
     t: &Theme,
-    line: &sshrust_core::serial::SerialSettings,
+    line: &roselet_core::serial::SerialSettings,
 ) -> Element<'a, M> {
     let c = t.colors;
     pill(

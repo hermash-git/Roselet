@@ -115,7 +115,7 @@ impl LocalShell {
             env: HashMap::from([
                 ("TERM".into(), "xterm-256color".into()),
                 ("COLORTERM".into(), "truecolor".into()),
-                ("TERM_PROGRAM".into(), "SSHRUST".into()),
+                ("TERM_PROGRAM".into(), "Roselet".into()),
             ]),
             #[cfg(windows)]
             escape_args: true,

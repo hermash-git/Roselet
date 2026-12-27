@@ -13,8 +13,8 @@ use std::time::Instant;
 use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment, Element, Length};
 use regex_automata::meta::Regex;
-use sshrust_core::{LogonAction, MAX_ACTION_TIMEOUT, MAX_ACTIONS, Zeroizing};
-use sshrust_terminal::{LogText, encode_snippet};
+use roselet_core::{LogonAction, MAX_ACTION_TIMEOUT, MAX_ACTIONS, Zeroizing};
+use roselet_terminal::{LogText, encode_snippet};
 
 use crate::fonts;
 use crate::t;
@@ -265,7 +265,7 @@ impl Default for ActionDraft {
             regex: false,
             send: String::new(),
             secret: false,
-            timeout: sshrust_core::hosts::DEFAULT_ACTION_TIMEOUT.to_string(),
+            timeout: roselet_core::hosts::DEFAULT_ACTION_TIMEOUT.to_string(),
             error: None,
         }
     }
@@ -622,7 +622,7 @@ mod tests {
     }
 
     mod in_the_app {
-        use sshrust_core::{Folder, Host, HostAuth, HostStore};
+        use roselet_core::{Folder, Host, HostAuth, HostStore};
         use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
         use super::*;
@@ -661,7 +661,7 @@ mod tests {
         fn app() -> (App, Vec<UnboundedReceiver<Command>>) {
             static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
             let dir = std::env::temp_dir().join(format!(
-                "sshrust-logon-{}-{}",
+                "roselet-logon-{}-{}",
                 std::process::id(),
                 N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
             ));
@@ -755,7 +755,7 @@ mod tests {
         #[test]
         fn a_telnet_session_always_asks_the_secret_and_never_keeps_it() {
             let (mut app, mut rx) = app();
-            app.tabs[1].connection.protocol = sshrust_core::Protocol::Telnet;
+            app.tabs[1].connection.protocol = roselet_core::Protocol::Telnet;
             // Session SSH : secret mémorisé.
             output(&mut app, 1, "Password: ");
             let _ = app.update(Message::SecretInput("enable-pw".into()));

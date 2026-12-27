@@ -188,7 +188,7 @@ impl SerialLink {
         let (events_tx, events) = unbounded_channel();
         let stopped = stop.clone();
         let read_thread = std::thread::Builder::new()
-            .name("sshrust-serial-read".into())
+            .name("roselet-serial-read".into())
             .spawn(move || {
                 let mut buffer = vec![0u8; 4096];
                 while !stopped.load(Ordering::Relaxed) {
@@ -220,7 +220,7 @@ impl SerialLink {
 
         let (writes, orders) = std::sync::mpsc::channel::<Vec<u8>>();
         let write_thread = std::thread::Builder::new()
-            .name("sshrust-serial-write".into())
+            .name("roselet-serial-write".into())
             .spawn(move || {
                 // Se termine quand la liaison est détruite (canal fermé).
                 for bytes in orders {
@@ -322,11 +322,11 @@ mod tests {
     #[test]
     fn a_missing_port_is_a_clear_error() {
         let Err(Error::Serial { port, .. }) =
-            SerialLink::open("/dev/sshrust-port-absent", &SerialSettings::default())
+            SerialLink::open("/dev/roselet-port-absent", &SerialSettings::default())
         else {
             panic!("erreur attendue");
         };
-        assert_eq!(port, "/dev/sshrust-port-absent");
+        assert_eq!(port, "/dev/roselet-port-absent");
     }
 
     /// Port série virtuel (paire de pseudo-terminaux) : échange dans les deux sens.

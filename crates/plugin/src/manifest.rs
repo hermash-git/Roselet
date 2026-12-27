@@ -1,17 +1,18 @@
 //! Manifeste d'un plugin (`plugin.toml`) et ses règles.
 
+use roselet_plugin_api::{Permission, SUPPORTED_APIS};
 use serde::{Deserialize, Serialize};
-use sshrust_plugin_api::{Permission, SUPPORTED_APIS};
 
 /// Sections de la barre latérale par plugin, au plus.
 pub const MAX_SECTIONS: usize = 2;
 /// Longueur maximale d'un titre de section ou d'un nom de plugin (caractères).
 pub const MAX_TITLE: usize = 32;
 
-/// Noms qu'aucun plugin ne peut prendre (pages et mots de SSHRUST, en français et en
+/// Noms qu'aucun plugin ne peut prendre (pages et mots de Roselet, en français et en
 /// anglais), comparés sans casse ni accents : un plugin ne doit pas se faire passer pour une
-/// partie de SSHRUST.
+/// partie de Roselet.
 pub const RESERVED: &[&str] = &[
+    "roselet",
     "sshrust",
     "terminal",
     "hotes",
@@ -113,11 +114,14 @@ pub enum ManifestError {
     Id(String),
     #[error("invalid version {0:?} (expected x.y.z)")]
     Version(String),
-    #[error("plugin API {found:?} is not supported (this SSHRUST supports {supported:?})")]
+    #[error("plugin API {found:?} is not supported (this Roselet supports {supported:?})")]
     Api { found: String, supported: String },
+    /// Écrit pour une version suivante de l'API (permissions inconnues comprises).
+    #[error("this plugin needs a newer Roselet (plugin API {0:?})")]
+    NewerApi(String),
     #[error("invalid name {0:?} (1 to 32 characters)")]
     Name(String),
-    #[error("{0:?} is a name reserved for SSHRUST")]
+    #[error("{0:?} is a name reserved for Roselet")]
     Reserved(String),
     #[error("too many sections ({0}, at most 2)")]
     TooManySections(usize),
@@ -164,6 +168,21 @@ pub(crate) fn is_slug(text: &str, min: usize, max: usize) -> bool {
         && !text.ends_with('-')
 }
 
+/// Seul champ lu avant de vérifier le reste du manifeste.
+#[derive(Deserialize)]
+struct ApiOnly {
+    api: String,
+}
+
+/// Version `x.y` plus haute que la dernière acceptée.
+fn is_newer_api(api: &str) -> bool {
+    let number = |text: &str| -> Option<(u32, u32)> {
+        let (major, minor) = text.split_once('.')?;
+        Some((major.parse().ok()?, minor.parse().ok()?))
+    };
+    number(api) > number(roselet_plugin_api::API)
+}
+
 fn is_title(text: &str) -> bool {
     let n = text.trim().chars().count();
     (1..=MAX_TITLE).contains(&n) && !text.chars().any(char::is_control)
@@ -172,6 +191,13 @@ fn is_title(text: &str) -> bool {
 impl Manifest {
     /// Lit et vérifie un `plugin.toml`.
     pub fn parse(text: &str) -> Result<Self, ManifestError> {
+        // La version d'API d'abord : un plugin plus récent peut contenir une permission ou un
+        // champ inconnus ici, et « illisible » n'expliquerait rien.
+        if let Ok(ApiOnly { api }) = toml::from_str(text)
+            && is_newer_api(&api)
+        {
+            return Err(ManifestError::NewerApi(api));
+        }
         let manifest: Manifest =
             toml::from_str(text).map_err(|e| ManifestError::Syntax(e.message().to_owned()))?;
         manifest.check()?;
@@ -286,12 +312,13 @@ title = { fr = "Bonjour", en = "Hello" }
             Err(ManifestError::Syntax(_))
         ));
         assert!(matches!(
-            with(r#"api = "0.1""#, r#"api = "0.5""#),
-            Err(ManifestError::Api { .. })
+            with(r#"api = "0.1""#, r#"api = "0.6""#),
+            Err(ManifestError::NewerApi(_))
         ));
         assert!(with(r#"api = "0.1""#, r#"api = "0.2""#).is_ok());
         assert!(with(r#"api = "0.1""#, r#"api = "0.3""#).is_ok());
         assert!(with(r#"api = "0.1""#, r#"api = "0.4""#).is_ok());
+        assert!(with(r#"api = "0.1""#, r#"api = "0.5""#).is_ok());
         assert!(matches!(
             with(r#"id = "hello""#, r#"id = "Hello World""#),
             Err(ManifestError::Id(_))
@@ -329,7 +356,7 @@ title = { fr = "Bonjour", en = "Hello" }
     }
 
     #[test]
-    fn sshrust_names_are_reserved_whatever_the_case_or_accents() {
+    fn roselet_names_are_reserved_whatever_the_case_or_accents() {
         for name in [
             "Trousseau",
             "KEYCHAIN",
@@ -338,6 +365,7 @@ title = { fr = "Bonjour", en = "Hello" }
             "Mises à jour",
             "Vault",
             "SSHRUST",
+            "Roselet",
         ] {
             let result = with(
                 r#"title = { fr = "Bonjour", en = "Hello" }"#,
@@ -370,6 +398,26 @@ title = { fr = "Bonjour", en = "Hello" }
         assert!(matches!(
             with(r#"fr = "Bonjour", en"#, r#"fr = "Bon\njour", en"#),
             Err(ManifestError::Name(_))
+        ));
+    }
+
+    #[test]
+    fn a_plugin_for_a_newer_app_says_so_even_with_unknown_permissions() {
+        let newer = HELLO
+            .replace("api = \"0.1\"", "api = \"0.99\"\nnew_field = 1")
+            .replace("\"storage\"", "\"files.future\"");
+        assert_eq!(
+            Manifest::parse(&newer),
+            Err(ManifestError::NewerApi("0.99".into()))
+        );
+        // Version connue : une permission inconnue reste une erreur de l'auteur.
+        assert!(matches!(
+            with("\"storage\"", "\"files.future\""),
+            Err(ManifestError::Syntax(_))
+        ));
+        assert!(matches!(
+            with("api = \"0.1\"", "api = \"abc\""),
+            Err(ManifestError::Api { .. })
         ));
     }
 }

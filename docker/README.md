@@ -46,7 +46,7 @@ docker restart sshrust-test
 docker exec sshrust-test sh -c 'ssh-keygen -lf /config/ssh_host_keys/ssh_host_ed25519_key.pub'
 ```
 
-Les exemples de SSHRUST prennent cette empreinte (`SHA256:…`) en premier argument.
+Les exemples de Roselet prennent cette empreinte (`SHA256:…`) en premier argument.
 
 ## Se connecter avec `ssh`
 
@@ -76,7 +76,7 @@ Test de bout en bout (vraie tâche de session de l'app, actions à la connexion,
 fenêtre, vim, journal, `exit`) :
 
 ```sh
-cargo test -p sshrust-app --test telnet_local -- --ignored --nocapture
+cargo test -p roselet-app --test telnet_local -- --ignored --nocapture
 ```
 
 `vim` doit être installé (le test lance `vim.basic`, nom du paquet Debian ; ailleurs, un
@@ -90,5 +90,5 @@ Le conteneur de référence a un vrai `sudo` (`SUDO_ACCESS=true`, mot de passe j
 commande SANS aucun privilège : le placer sous le nom `sudo` en tête du `PATH` des sessions.
 
 ```sh
-SSHRUST_TEST_FP=SHA256:… cargo test -p sshrust-app --test passwords_docker -- --ignored --nocapture
+ROSELET_TEST_FP=SHA256:… cargo test -p roselet-app --test passwords_docker -- --ignored --nocapture
 ```

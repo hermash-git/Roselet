@@ -10,22 +10,21 @@ use std::time::{Duration, Instant};
 
 use iced::widget::{Space, column, container, opaque, row, stack, text, text_input};
 use iced::{Alignment, Background, Border, Element, Length, Task};
-use sshrust_core::Zeroizing;
-use sshrust_vault::secrecy::SecretString;
-use sshrust_vault::{MIN_MASTER_LEN, SaveJob, Vault, check_master};
+use roselet_core::Zeroizing;
+use roselet_vault::secrecy::SecretString;
+use roselet_vault::{MIN_MASTER_LEN, SaveJob, Vault, check_master};
 
 use crate::app::{App, Message, Modal, SecretKind, SecretPrompt};
 use crate::{t, ui};
 
 /// Verrouillage automatique après cette durée sans clavier, clic ni molette (réglable à
-/// l'étape 8 ; `SSHRUST_AUTO_LOCK_SECS` pour les essais).
+/// l'étape 8 ; `ROSELET_AUTO_LOCK_SECS` pour les essais).
 pub const AUTO_LOCK_AFTER: Duration = Duration::from_secs(15 * 60);
 
-/// Délai d'inactivité effectif : `SSHRUST_AUTO_LOCK_SECS` (essais, minimum 5 s) l'emporte
+/// Délai d'inactivité effectif : `ROSELET_AUTO_LOCK_SECS` (essais, minimum 5 s) l'emporte
 /// sur le réglage ; `None` = jamais.
 pub fn auto_lock_after(setting: Option<Duration>) -> Option<Duration> {
-    std::env::var("SSHRUST_AUTO_LOCK_SECS")
-        .ok()
+    crate::env::var("ROSELET_AUTO_LOCK_SECS")
         .and_then(|v| v.parse::<u64>().ok())
         .map(|secs| Duration::from_secs(secs.max(5)))
         .or(setting)
@@ -182,7 +181,7 @@ pub enum VaultMessage {
 
 /// Exécute une opération lente du coffre hors du fil de l'interface.
 async fn blocking<T: Send + 'static>(
-    job: impl FnOnce() -> sshrust_vault::Result<T> + Send + 'static,
+    job: impl FnOnce() -> roselet_vault::Result<T> + Send + 'static,
 ) -> Result<T, String> {
     match tokio::task::spawn_blocking(job).await {
         Ok(result) => result.map_err(|e| crate::errors::vault(&e)),
@@ -864,7 +863,7 @@ mod tests {
         let found = app.plugins.entries[0].found.clone();
         let approvals = app.plugins.approvals.as_mut().unwrap();
         approvals
-            .approve(&found, &[sshrust_plugin::api::Permission::Docker])
+            .approve(&found, &[roselet_plugin::api::Permission::Docker])
             .unwrap();
         for id in [1, 2] {
             approvals.set_docker_host("hello", id, true).unwrap();
@@ -902,7 +901,7 @@ mod tests {
 
     #[test]
     fn handoff_gives_the_vault_once_and_hides_it() {
-        let dir = std::env::temp_dir().join(format!("sshrust-handoff-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("roselet-handoff-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("absent.age");
         // Un coffre réel coûterait ~1 s : on vérifie seulement le masquage du Debug.

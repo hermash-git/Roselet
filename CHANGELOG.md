@@ -6,6 +6,31 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-27
+
+### Added
+
+- **SSHRUST becomes Roselet**: new name everywhere, new logo, a prompt whose cursor is a stoat, readable without telling its hues apart. At the first start, hosts, keychain, approved host keys, settings and plugins are copied from the `sshrust` folder to `roselet`; the old folder is not changed.
+- **Installing Roselet replaces SSHRUST** on Windows (the installer removes the old program, never its data) and Debian / Ubuntu (the package replaces `sshrust`). An AppImage is updated in place and keeps its file name. On macOS, delete the old SSHRUST from Applications yourself.
+- `roselet.exe` now has an icon.
+- **Docker plugin: new container list** (plugin 0.3.0): containers grouped by compose project, search, filters with counts (All, Running, Stopped, Problems), health, CPU curve and memory bar live, Shell / Log / Restart / Stop / Start / Delete on each row, and the same actions on several ticked containers after a confirmation.
+- **Plugin API 0.5** (0.1 to 0.4 still accepted): tables with rich cells and tick boxes, tabs, search field, icon buttons, status pills, meters, curves, notices, 28 icons drawn by Roselet, and a timer that only runs while the plugin is shown.
+- **Compose files for plugins** (API 0.5): a `docker.files` permission to read and change only the compose files and `.env` of the stacks Docker lists; Roselet does it, never overwrites a file changed on the server, finds the real file of a stack made by a tool in a container (Dockhand, Portainer…), and uses Docker's sudo when needed. A text editor element (line numbers, YAML and `.env` colours, undo), side-by-side layout, compose check of an unsaved text, deployment options and live output.
+- **Followed POST for plugins** (API 0.5): `docker_stream` can also send a POST, so that an image of any size is downloaded with its progress, and can be cancelled.
+
+### Changed
+
+- New session logs go to `Documents/Roselet/logs` unless you chose a folder; the logs already in `Documents/SSHRUST/logs` stay there.
+- The command is now `roselet`, and the test variables start with `ROSELET_` (the `SSHRUST_` ones are still read).
+- A plugin made for a newer version of the app no longer stops the others: the Plugins page says it needs a newer version, and its approval is kept.
+- Plugins export `roselet_api`, `roselet_alloc` and `roselet_handle`; the old `sshrust_*` names are still accepted, so published plugins keep working. A plugin built with the new SDK does not load in 0.4.2 and older.
+- The Docker plugin now lives only in [its own repository](https://github.com/hermash-git/sshrust-docker); the copy in `plugins/docker` is gone.
+
+### Fixed
+
+- **RSA keys** were signed with SHA-1, which OpenSSH servers refuse since version 8.8: they now use SHA-2 when the server supports it. Ed25519 and ECDSA keys, and the SSH agent, were not affected.
+- On Linux without a desktop portal, "Browse…" for a key file did nothing when `~/.ssh` did not exist (same for the log folder): the dialog now opens in the nearest existing folder.
+
 ## [0.4.2] — 2026-12-26
 
 ### Security
@@ -133,7 +158,7 @@ First public release: a 100% Rust desktop SSH client (iced, alacritty_terminal, 
 - The macOS installer and the SSH agent on Windows have not been tried on a real machine yet (the code is built and tested by CI on all three systems).
 - Outside v1: tunnels, chained bastions, snippets, command palette, mouse in vim/tmux, terminal search.
 
-[0.3.0]: https://github.com/hermash-git/SSHrust/releases/tag/v0.3.0
-[0.2.1]: https://github.com/hermash-git/SSHrust/releases/tag/v0.2.1
-[0.2.0]: https://github.com/hermash-git/SSHrust/releases/tag/v0.2.0
-[0.1.0]: https://github.com/hermash-git/SSHrust/releases/tag/v0.1.0
+[0.3.0]: https://github.com/hermash-git/Roselet/releases/tag/v0.3.0
+[0.2.1]: https://github.com/hermash-git/Roselet/releases/tag/v0.2.1
+[0.2.0]: https://github.com/hermash-git/Roselet/releases/tag/v0.2.0
+[0.1.0]: https://github.com/hermash-git/Roselet/releases/tag/v0.1.0

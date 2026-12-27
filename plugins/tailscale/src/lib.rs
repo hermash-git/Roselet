@@ -1,30 +1,30 @@
-//! Plugin Tailscale de SSHRUST (étape 29b), en lecture seule : les machines du tailnet de CET
-//! ordinateur, leur statut et leurs tags, et « Ajouter à SSHRUST ».
+//! Plugin Tailscale de Roselet (étape 29b), en lecture seule : les machines du tailnet de CET
+//! ordinateur, leur statut et leurs tags, et « Ajouter à Roselet ».
 //!
-//! Le plugin ne lance rien lui-même : il demande l'état à SSHRUST (`tailscale_status`), qui
+//! Le plugin ne lance rien lui-même : il demande l'état à Roselet (`tailscale_status`), qui
 //! lance une commande fixe et filtre la réponse, et propose des hôtes (`propose_hosts`), que
-//! SSHRUST n'ajoute qu'après confirmation. Rien ne change sur le tailnet.
+//! Roselet n'ajoute qu'après confirmation. Rien ne change sur le tailnet.
 
-use sshrust_plugin_sdk::Plugin;
-use sshrust_plugin_sdk::api::{
+use roselet_plugin_sdk::Plugin;
+use roselet_plugin_sdk::api::{
     Badge, ButtonStyle, Event, HostInfo, Machine, Permission, ProposedHost, Request, Response,
     TableRow, Tailnet, TextStyle, Tone, UiEvent, View,
 };
-use sshrust_plugin_sdk::view::{button, card, column, muted, row, table, text, title};
+use roselet_plugin_sdk::view::{button, card, column, muted, row, table, text, title};
 
 #[derive(Debug, Default)]
 pub struct TailscalePlugin {
     english: bool,
     granted: Vec<Permission>,
     net: Option<Tailnet>,
-    /// Échec de la dernière lecture (texte de SSHRUST : `not_installed`, `failed: …`…).
+    /// Échec de la dernière lecture (texte de Roselet : `not_installed`, `failed: …`…).
     error: Option<String>,
     /// Identifiant de la lecture attendue ; une réponse plus ancienne est ignorée.
     waiting: Option<String>,
     reads: u32,
     filter: String,
     show_offline: bool,
-    /// Adresses déjà présentes dans SSHRUST (en minuscules).
+    /// Adresses déjà présentes dans Roselet (en minuscules).
     known: Vec<String>,
     /// Résultat du dernier ajout, à afficher.
     notice: Option<(String, Tone)>,
@@ -261,7 +261,7 @@ impl TailscalePlugin {
                 id: "add".into(),
                 label: format!(
                     "{} ({to_add})",
-                    self.tr("Ajouter à SSHRUST", "Add to SSHRUST")
+                    self.tr("Ajouter à Roselet", "Add to Roselet")
                 ),
                 style: ButtonStyle::Primary,
                 enabled: to_add > 0 && self.has(Permission::HostsPropose),
@@ -271,7 +271,7 @@ impl TailscalePlugin {
             let style = match tone {
                 Tone::Success => TextStyle::Success,
                 Tone::Warning | Tone::Error => TextStyle::Warning,
-                Tone::Neutral => TextStyle::Muted,
+                _ => TextStyle::Muted,
             };
             children.push(text(notice.clone(), style));
         }
@@ -322,7 +322,7 @@ impl TailscalePlugin {
                 "IP",
                 "Tags",
                 self.tr("Vue le", "Last seen"),
-                "SSHRUST",
+                "Roselet",
             ],
             rows,
         ));
@@ -432,7 +432,7 @@ impl Plugin for TailscalePlugin {
     }
 }
 
-sshrust_plugin_sdk::plugin!(TailscalePlugin);
+roselet_plugin_sdk::plugin!(TailscalePlugin);
 
 #[cfg(test)]
 mod tests {

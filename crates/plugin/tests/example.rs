@@ -2,17 +2,17 @@
 //! chargement, page, permissions accordées et refusées, stockage gardé entre deux lancements.
 //!
 //! Demande la cible WebAssembly : `rustup target add wasm32-unknown-unknown`.
-//! `cargo test -p sshrust-plugin --test example -- --ignored --nocapture`
+//! `cargo test -p roselet-plugin --test example -- --ignored --nocapture`
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use sshrust_plugin::api::{Event, HostInfo, Permission, UiEvent, View};
-use sshrust_plugin::runtime::FUEL_PER_EVENT;
-use sshrust_plugin::worker::Start;
-use sshrust_plugin::{Manifest, Output, Plugin, Storage, Worker};
+use roselet_plugin::api::{Event, HostInfo, Permission, UiEvent, View};
+use roselet_plugin::runtime::FUEL_PER_EVENT;
+use roselet_plugin::worker::Start;
+use roselet_plugin::{Manifest, Output, Plugin, Storage, Worker};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -26,7 +26,7 @@ fn build() -> Vec<u8> {
         .args([
             "build",
             "-p",
-            "sshrust-plugin-hello",
+            "roselet-plugin-hello",
             "--release",
             "--target",
             "wasm32-unknown-unknown",
@@ -36,7 +36,7 @@ fn build() -> Vec<u8> {
         .status()
         .expect("cargo");
     assert!(status.success(), "the example plugin did not build");
-    std::fs::read(target_dir.join("wasm32-unknown-unknown/release/sshrust_plugin_hello.wasm"))
+    std::fs::read(target_dir.join("wasm32-unknown-unknown/release/roselet_plugin_hello.wasm"))
         .unwrap()
 }
 
@@ -143,7 +143,7 @@ fn the_example_plugin_runs_keeps_its_counter_and_respects_permissions() {
     println!("loaded in {:?}", started.elapsed());
     drop(plugin);
 
-    let dir = std::env::temp_dir().join(format!("sshrust-example-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("roselet-example-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let storage = dir.join("storage.json");
 
@@ -220,16 +220,16 @@ fn build_template() -> (Vec<u8>, String) {
     let cargo = std::fs::read_to_string(src.join("Cargo.toml")).unwrap();
     let line = cargo
         .lines()
-        .find(|l| l.starts_with("sshrust-plugin-sdk"))
+        .find(|l| l.starts_with("roselet-plugin-sdk"))
         .expect("SDK dependency in the template");
     assert!(
         line.contains("tag = \"v"),
-        "the template pins a SSHRUST tag: {line}"
+        "the template pins a Roselet tag: {line}"
     );
     let cargo = cargo.replace(
         line,
         &format!(
-            "sshrust-plugin-sdk = {{ path = {:?} }}",
+            "roselet-plugin-sdk = {{ path = {:?} }}",
             sdk.display().to_string()
         ),
     );
@@ -248,7 +248,7 @@ fn build_template() -> (Vec<u8>, String) {
         .expect("cargo");
     assert!(status.success(), "the template did not build");
     let wasm =
-        std::fs::read(work.join("build/wasm32-unknown-unknown/release/my_sshrust_plugin.wasm"))
+        std::fs::read(work.join("build/wasm32-unknown-unknown/release/my_roselet_plugin.wasm"))
             .unwrap();
     let manifest = std::fs::read_to_string(src.join("plugin.toml")).unwrap();
     (wasm, manifest)
@@ -265,7 +265,7 @@ fn the_plugin_template_builds_loads_and_keeps_its_counter() {
     assert_eq!(manifest.permissions, vec![Permission::Storage]);
     Plugin::load(&wasm).expect("the template loads: no import, right exports");
 
-    let dir = std::env::temp_dir().join(format!("sshrust-template-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("roselet-template-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let storage = dir.join("storage.json");
     let run = Running::start(&wasm, vec![Permission::Storage], &storage);
@@ -281,91 +281,23 @@ fn the_plugin_template_builds_loads_and_keeps_its_counter() {
     assert_eq!(Storage::open(&storage).get("count"), Some("2"));
 }
 
-/// Compile le plugin Docker officiel (`plugins/docker`).
-fn build_docker() -> Vec<u8> {
-    let target_dir = root().join("target/plugin-example");
-    let status = std::process::Command::new(env!("CARGO"))
-        .current_dir(root())
-        .args([
-            "build",
-            "-p",
-            "sshrust-plugin-docker",
-            "--release",
-            "--target",
-            "wasm32-unknown-unknown",
-            "--target-dir",
-        ])
-        .arg(&target_dir)
-        .status()
-        .expect("cargo");
-    assert!(status.success(), "the Docker plugin did not build");
-    std::fs::read(target_dir.join("wasm32-unknown-unknown/release/sshrust_plugin_docker.wasm"))
-        .unwrap()
-}
-
-#[test]
-#[ignore = "builds the Docker plugin (wasm32-unknown-unknown target needed)"]
-fn the_docker_plugin_loads_and_asks_docker_only_once_shown() {
-    use sshrust_plugin::api::Request;
-
-    let manifest = Manifest::parse(
-        &std::fs::read_to_string(root().join("plugins/docker/plugin.toml")).unwrap(),
-    )
-    .unwrap();
-    assert_eq!(manifest.api, "0.3");
-    assert!(manifest.permissions.contains(&Permission::Docker));
-    let wasm = build_docker();
-    println!("docker plugin.wasm: {} KiB", wasm.len() / 1024);
-    let mut plugin = Plugin::load(&wasm).unwrap();
-    let init = plugin
-        .handle(&Event::Init {
-            api: "0.3".into(),
-            lang: "en".into(),
-            granted: vec![Permission::Docker],
-            docker_hosts: vec![3],
-        })
-        .unwrap();
-    assert!(
-        !init
-            .requests
-            .iter()
-            .any(|r| r.permission() == Permission::Docker),
-        "no Docker request before the page is shown: {:?}",
-        init.requests
-    );
-    let open = plugin
-        .handle(&Event::Open {
-            section: "main".into(),
-        })
-        .unwrap();
-    let paths: Vec<&str> = open
-        .requests
-        .iter()
-        .filter_map(|r| match r {
-            Request::Docker { host: 3, path, .. } => Some(path.as_str()),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(paths, ["/containers/json?all=0", "/version"]);
-}
-
 #[test]
 #[ignore = "builds the Tailscale plugin (wasm32-unknown-unknown target needed)"]
 fn the_tailscale_plugin_loads_reads_the_status_and_sets_its_badge() {
-    use sshrust_plugin::api::{Machine, Request, Tailnet};
+    use roselet_plugin::api::{Machine, Request, Tailnet};
 
     let manifest = Manifest::parse(
         &std::fs::read_to_string(root().join("plugins/tailscale/plugin.toml")).unwrap(),
     )
     .unwrap();
-    assert_eq!(manifest.api, "0.4");
+    assert_eq!(manifest.api, "0.5");
     let target_dir = root().join("target/plugin-example");
     let status = std::process::Command::new(env!("CARGO"))
         .current_dir(root())
         .args([
             "build",
             "-p",
-            "sshrust-plugin-tailscale",
+            "roselet-plugin-tailscale",
             "--release",
             "--target",
             "wasm32-unknown-unknown",
@@ -376,7 +308,7 @@ fn the_tailscale_plugin_loads_reads_the_status_and_sets_its_badge() {
         .expect("cargo");
     assert!(status.success(), "the Tailscale plugin did not build");
     let wasm = std::fs::read(
-        target_dir.join("wasm32-unknown-unknown/release/sshrust_plugin_tailscale.wasm"),
+        target_dir.join("wasm32-unknown-unknown/release/roselet_plugin_tailscale.wasm"),
     )
     .unwrap();
     println!("tailscale plugin.wasm: {} KiB", wasm.len() / 1024);

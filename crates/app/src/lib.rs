@@ -1,10 +1,13 @@
-//! Application iced de SSHRUST.
+//! Application iced de Roselet.
 
 pub mod app;
+pub mod app_dirs;
 pub mod buttons;
 pub mod capture;
 pub mod chain;
 pub mod docker_link;
+pub mod editor;
+pub mod env;
 pub mod errors;
 pub mod fonts;
 pub mod form;
@@ -12,8 +15,10 @@ pub mod fuzzy;
 pub mod highlights;
 pub mod home;
 pub mod i18n;
+pub mod icons;
 pub mod keychain;
 pub mod locking;
+pub mod logo;
 pub mod logon;
 pub mod nav;
 pub mod overflow;
@@ -22,7 +27,9 @@ pub mod panes;
 pub mod passwords;
 pub mod plugin_docker;
 pub mod plugin_install;
+pub mod plugin_render;
 pub mod plugin_tailscale;
+pub mod plugin_timer;
 pub mod plugin_view;
 pub mod plugins;
 pub mod session;
@@ -32,6 +39,7 @@ pub mod settings_view;
 pub mod sftp_session;
 pub mod sftp_tab;
 pub mod snippets;
+pub mod stacks;
 pub mod storage;
 pub mod tab;
 pub mod tailscale;

@@ -1,4 +1,4 @@
-//! Docker Engine API through the SSH connection (step 28): SSHRUST opens a
+//! Docker Engine API through the SSH connection (step 28): Roselet opens a
 //! `direct-streamlocal` channel to the Docker socket of the server and speaks HTTP/1.1 on it.
 //! Nothing is installed on the server; the SSH session, its host key and its authentication
 //! are the usual ones.
@@ -39,7 +39,7 @@ const MAX_STDERR: usize = 4096;
 /// Wait for the end of a failed command (to read why it failed).
 const END_WAIT: Duration = Duration::from_secs(3);
 
-/// How SSHRUST reaches the Docker daemon of a server.
+/// How Roselet reaches the Docker daemon of a server.
 #[derive(Clone, PartialEq, Eq)]
 pub enum DockerRoute {
     /// `direct-streamlocal` channel to this socket.
@@ -111,10 +111,12 @@ pub enum DockerError {
     SudoRefused(String),
     #[error("the Docker command failed: {0}")]
     CommandFailed(String),
+    #[error("stack file: {0}")]
+    File(#[from] crate::stack_file::FileProblem),
 }
 
 impl DockerError {
-    /// The daemon refuses this user: SSHRUST may offer `sudo`.
+    /// The daemon refuses this user: Roselet may offer `sudo`.
     pub fn wants_sudo(&self) -> bool {
         matches!(self, Self::PermissionDenied(_) | Self::SudoPasswordNeeded)
     }
@@ -161,7 +163,7 @@ pub fn check_request(method: &str, path: &str, body: Option<&[u8]>) -> Result<()
 
 fn request_bytes(method: &str, path: &str, body: Option<&[u8]>) -> Vec<u8> {
     let mut head = format!(
-        "{method} {path} HTTP/1.1\r\nHost: docker\r\nUser-Agent: SSHRUST\r\nConnection: close\r\n"
+        "{method} {path} HTTP/1.1\r\nHost: docker\r\nUser-Agent: Roselet\r\nConnection: close\r\n"
     );
     if let Some(body) = body {
         head.push_str(&format!(
@@ -200,14 +202,16 @@ impl Session {
         })
     }
 
-    /// Starts a request whose answer comes in pieces (logs with `follow`, stats): read them
-    /// with [`DockerStream::next`]; dropping the stream closes the channel.
+    /// Starts a request whose answer comes in pieces (logs with `follow`, stats, progress of
+    /// an image download): read them with [`DockerStream::next`]; dropping the stream closes the
+    /// channel.
     pub async fn docker_stream(
         &self,
         route: &DockerRoute,
+        method: &str,
         path: &str,
     ) -> Result<DockerStream, DockerError> {
-        self.docker_open(route, "GET", path, None).await
+        self.docker_open(route, method, path, None).await
     }
 
     async fn docker_open(
@@ -689,7 +693,7 @@ mod tests {
         assert!(check_request("POST", "/x", Some(&vec![b'a'; MAX_REQUEST_BODY + 1])).is_err());
         assert_eq!(
             request_bytes("POST", "/x", Some(b"{}")),
-            b"POST /x HTTP/1.1\r\nHost: docker\r\nUser-Agent: SSHRUST\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}".to_vec()
+            b"POST /x HTTP/1.1\r\nHost: docker\r\nUser-Agent: Roselet\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}".to_vec()
         );
     }
 

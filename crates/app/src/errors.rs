@@ -7,11 +7,11 @@
 
 use std::path::Path;
 
-use sshrust_core::{
+use roselet_core::{
     AgentProblem, AuthMethod, ChannelRequest, CloseReason, Error, ForwardError, ImportError,
     JumpError, LostReason, Refusal, SftpProblem, StoreError, TunnelProblem,
 };
-use sshrust_vault::{MasterProblem, VaultError};
+use roselet_vault::{MasterProblem, VaultError};
 
 use crate::t;
 
@@ -21,8 +21,8 @@ fn shown(path: &Path) -> String {
 
 /// Erreur d'une session SSH (connexion, clé d'hôte, authentification, SFTP, tunnel…).
 /// Port série : absent, occupé ou interdit (Linux : groupe `dialout`), avec le texte du système.
-fn serial(port: &str, source: &sshrust_core::serial::PortError) -> String {
-    use sshrust_core::serial::PortErrorKind as ErrorKind;
+fn serial(port: &str, source: &roselet_core::serial::PortError) -> String {
+    use roselet_core::serial::PortErrorKind as ErrorKind;
     let error = source.description.clone();
     match source.kind() {
         ErrorKind::Io(std::io::ErrorKind::NotFound) => t!("err-serial-missing", port = port),
@@ -273,7 +273,7 @@ pub fn jump(error: &JumpError) -> String {
         JumpError::TooLong { host } => t!(
             "err-jump-too-long",
             name = host.as_str(),
-            max = sshrust_core::hosts::MAX_JUMPS
+            max = roselet_core::hosts::MAX_JUMPS
         ),
     }
 }
@@ -309,14 +309,14 @@ pub fn vault(error: &VaultError) -> String {
 /// Nouveau mot de passe maître refusé.
 pub fn master(problem: MasterProblem) -> String {
     match problem {
-        MasterProblem::TooShort => t!("err-master-too-short", min = sshrust_vault::MIN_MASTER_LEN),
+        MasterProblem::TooShort => t!("err-master-too-short", min = roselet_vault::MIN_MASTER_LEN),
         MasterProblem::Mismatch => t!("err-master-mismatch"),
     }
 }
 
 /// Plugin refusé à la lecture de son dossier.
-pub fn plugin_find(error: &sshrust_plugin::FindError) -> String {
-    use sshrust_plugin::FindError as E;
+pub fn plugin_find(error: &roselet_plugin::FindError) -> String {
+    use roselet_plugin::FindError as E;
     match error {
         E::Manifest(e) => manifest(e),
         E::FolderName { folder, id } => {
@@ -334,8 +334,8 @@ pub fn plugin_find(error: &sshrust_plugin::FindError) -> String {
 }
 
 /// Manifeste (`plugin.toml`) refusé.
-pub fn manifest(error: &sshrust_plugin::ManifestError) -> String {
-    use sshrust_plugin::ManifestError as E;
+pub fn manifest(error: &roselet_plugin::ManifestError) -> String {
+    use roselet_plugin::ManifestError as E;
     match error {
         E::Syntax(detail) => t!("err-manifest-syntax", error = detail.as_str()),
         E::Id(id) => t!("err-manifest-id", id = id.as_str()),
@@ -345,6 +345,7 @@ pub fn manifest(error: &sshrust_plugin::ManifestError) -> String {
             found = found.as_str(),
             supported = supported.as_str()
         ),
+        E::NewerApi(api) => t!("err-plugin-newer-api", api = api.as_str()),
         E::Name(name) => t!("err-manifest-name", name = name.as_str()),
         E::Reserved(name) => t!("err-manifest-reserved", name = name.as_str()),
         E::TooManySections(n) => t!("err-manifest-sections", count = *n),
@@ -355,8 +356,8 @@ pub fn manifest(error: &sshrust_plugin::ManifestError) -> String {
 }
 
 /// Plugin publié sur GitHub refusé (release, signatures, clé retenue).
-pub fn plugin_package(error: &sshrust_plugin::package::PackageError) -> String {
-    use sshrust_plugin::package::PackageError as E;
+pub fn plugin_package(error: &roselet_plugin::package::PackageError) -> String {
+    use roselet_plugin::package::PackageError as E;
     match error {
         E::Repo(repo) => t!("err-package-repo", repo = repo.as_str()),
         E::BadJson(detail) => t!("err-package-json", error = detail.as_str()),
@@ -406,8 +407,8 @@ pub fn plugin_package(error: &sshrust_plugin::package::PackageError) -> String {
 }
 
 /// Liste des plugins officiels refusée.
-pub fn official(error: &sshrust_plugin::official::OfficialError) -> String {
-    use sshrust_plugin::official::OfficialError as E;
+pub fn official(error: &roselet_plugin::official::OfficialError) -> String {
+    use roselet_plugin::official::OfficialError as E;
     match error {
         E::Signature(e) => t!("err-official-signature", error = plugin_package(e)),
         E::Syntax(detail) => t!("err-official-syntax", error = detail.as_str()),
@@ -417,8 +418,8 @@ pub fn official(error: &sshrust_plugin::official::OfficialError) -> String {
 }
 
 /// Plugin arrêté (chargement impossible, limite dépassée, plantage).
-pub fn plugin_stop(stop: &sshrust_plugin::Stop) -> String {
-    use sshrust_plugin::{LoadError as L, RunError as R, Stop};
+pub fn plugin_stop(stop: &roselet_plugin::Stop) -> String {
+    use roselet_plugin::{LoadError as L, RunError as R, Stop};
     match stop {
         Stop::Load(L::TooLarge(size)) => {
             t!("err-plugin-too-large", size = size / (1024 * 1024))
@@ -443,9 +444,9 @@ pub fn plugin_stop(stop: &sshrust_plugin::Stop) -> String {
     }
 }
 
-/// Demande d'un plugin refusée par SSHRUST.
-pub fn plugin_refusal(reason: &sshrust_plugin::Refusal) -> String {
-    use sshrust_plugin::{Refusal, StorageError};
+/// Demande d'un plugin refusée par Roselet.
+pub fn plugin_refusal(reason: &roselet_plugin::Refusal) -> String {
+    use roselet_plugin::{Refusal, StorageError};
     match reason {
         Refusal::NotGranted(permission) => t!(
             "err-plugin-not-granted",
@@ -468,7 +469,7 @@ mod tests {
     /// Série : port absent, occupé ou interdit, chacun avec son conseil.
     #[test]
     fn serial_errors_say_what_to_do() {
-        use sshrust_core::serial::{PortError, PortErrorKind};
+        use roselet_core::serial::{PortError, PortErrorKind};
         let error = |kind| Error::Serial {
             port: "/dev/ttyUSB0".into(),
             source: PortError::new(kind, "Permission denied"),

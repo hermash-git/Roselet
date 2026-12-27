@@ -6,14 +6,14 @@ use std::collections::VecDeque;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 
-use sshrust_plugin_api::{API, Badge, Event, HostInfo, Permission, Request, View};
+use roselet_plugin_api::{API, Badge, Event, HostInfo, Permission, Request, View};
 
 use crate::{LoadError, Plugin, RunError, Storage, StorageError};
 
 /// Liste des hôtes telle que les plugins la voient (sans secret), tenue à jour par l'app.
 pub type SharedHosts = Arc<Mutex<Vec<HostInfo>>>;
 
-/// Événements traités au plus pour un seul événement de SSHRUST (réponses aux demandes
+/// Événements traités au plus pour un seul événement de Roselet (réponses aux demandes
 /// comprises) : au-delà, le plugin tourne en rond et il est arrêté.
 pub const MAX_CHAIN: usize = 32;
 
@@ -33,11 +33,11 @@ pub enum Stop {
 pub enum Output {
     /// Nouvelle page à afficher.
     View(View),
-    /// Demande Docker permise (permission et hôte vérifiés) : SSHRUST l'exécute hors de ce
+    /// Demande Docker permise (permission et hôte vérifiés) : Roselet l'exécute hors de ce
     /// fil et renvoie la réponse au plugin par [`Worker::send`].
     Docker(Request),
-    /// Autre demande permise exécutée par l'interface (API 0.4 : état Tailscale, hôtes
-    /// proposés) ; réponse renvoyée par [`Worker::send`].
+    /// Autre demande permise exécutée par l'interface (état Tailscale, hôtes proposés,
+    /// minuterie) ; réponse renvoyée par [`Worker::send`].
     App(Request),
     /// Nouvelle pastille des sections du plugin (API 0.4).
     Badge(Badge),
@@ -92,7 +92,7 @@ impl Worker {
     ) -> std::io::Result<Self> {
         let (events, inbox) = mpsc::channel::<Event>();
         std::thread::Builder::new()
-            .name(format!("sshrust-plugin-{}", start.id))
+            .name(format!("roselet-plugin-{}", start.id))
             .spawn(move || run(start, &inbox, &mut out))?;
         Ok(Self { events })
     }
@@ -173,7 +173,7 @@ fn chain(
     Ok(())
 }
 
-/// Côté SSHRUST des demandes d'un plugin.
+/// Côté Roselet des demandes d'un plugin.
 struct Host<'a> {
     granted: &'a [Permission],
     docker_hosts: &'a [u64],
@@ -185,8 +185,10 @@ impl Host<'_> {
     /// Exécute une demande permise ; renvoie l'événement de réponse s'il y en a un.
     fn execute(&mut self, request: Request, out: &mut dyn FnMut(Output)) -> Option<Event> {
         let name = request.name();
-        if !self.granted.contains(&request.permission()) {
-            return Some(refuse(name, Refusal::NotGranted(request.permission()), out));
+        if let Some(permission) = request.permission()
+            && !self.granted.contains(&permission)
+        {
+            return Some(refuse(name, Refusal::NotGranted(permission), out));
         }
         if let Some(host) = request.docker_host()
             && !self.docker_hosts.contains(&host)
@@ -214,11 +216,16 @@ impl Host<'_> {
             | Request::DockerStream { .. }
             | Request::DockerCancel { .. }
             | Request::DockerCompose { .. }
+            | Request::StackRead { .. }
+            | Request::StackWrite { .. }
             | Request::DockerShell { .. } => {
                 out(Output::Docker(request));
                 None
             }
-            Request::TailscaleStatus { .. } | Request::ProposeHosts { .. } => {
+            // La minuterie est tenue par l'interface : elle sait si la page est affichée.
+            Request::TailscaleStatus { .. }
+            | Request::ProposeHosts { .. }
+            | Request::Timer { .. } => {
                 out(Output::App(request));
                 None
             }

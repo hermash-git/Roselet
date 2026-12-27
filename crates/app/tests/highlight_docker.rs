@@ -2,17 +2,17 @@
 //! surlignage → couleurs de l'écran. Sorties réelles (`ip a` du serveur) et simulées
 //! (`show interfaces` Cisco envoyé par `cat`).
 //!
-//! `SSHRUST_TEST_FP=SHA256:… cargo test -p sshrust-app --test highlight_docker -- --ignored --nocapture`
+//! `ROSELET_TEST_FP=SHA256:… cargo test -p roselet-app --test highlight_docker -- --ignored --nocapture`
 
 use std::time::Duration;
 
-use sshrust_app::highlights::{Preset, engine_rules};
-use sshrust_app::settings::Settings;
-use sshrust_app::theme::Theme;
-use sshrust_core::{
+use roselet_app::highlights::{Preset, engine_rules};
+use roselet_app::settings::Settings;
+use roselet_app::theme::Theme;
+use roselet_core::{
     Auth, HighlightColor, HostKeyPolicy, Session, Shell, ShellEvent, Target, Zeroizing,
 };
-use sshrust_terminal::{Engine, Palette, Rgb, Screen};
+use roselet_terminal::{Engine, Palette, Rgb, Screen};
 
 const COLS: usize = 110;
 const ROWS: usize = 40;
@@ -25,10 +25,10 @@ fn target() -> Target {
         port: 2222,
         user: "test".into(),
         host_key: HostKeyPolicy::Fingerprint(
-            std::env::var("SSHRUST_TEST_FP")
+            std::env::var("ROSELET_TEST_FP")
                 .ok()
                 .filter(|fp| !fp.is_empty())
-                .expect("SSHRUST_TEST_FP absente ou vide (voir docker/README.md)"),
+                .expect("ROSELET_TEST_FP absente ou vide (voir docker/README.md)"),
         ),
     }
 }

@@ -3,8 +3,8 @@
 use std::time::{Duration, Instant};
 
 use iced::keyboard::{Key, Location, Modifiers, key::Named};
-use sshrust_core::Zeroizing;
-use sshrust_terminal::{
+use roselet_core::Zeroizing;
+use roselet_terminal::{
     Engine, MouseAction, Palette, Screen, SearchStatus, TerminalEvent, encode_key, encode_mouse,
     encode_paste, key_for_terminal,
 };
@@ -74,7 +74,7 @@ pub struct Tab {
     pub state: TabState,
     commands: Option<UnboundedSender<Command>>,
     /// Algorithmes négociés de la connexion en cours.
-    pub algorithms: Option<sshrust_core::Algorithms>,
+    pub algorithms: Option<roselet_core::Algorithms>,
     /// Essai automatique programmé (connexion perdue).
     pub retry: Option<Retry>,
     /// Essais automatiques déjà faits depuis la dernière connexion réussie.
@@ -186,13 +186,13 @@ impl Tab {
     }
 
     /// Règles de surlignage (hôte, globales, préréglages), dans l'ordre de priorité.
-    pub fn set_highlights(&mut self, rules: &[sshrust_terminal::Highlight]) {
+    pub fn set_highlights(&mut self, rules: &[roselet_terminal::Highlight]) {
         self.engine.set_highlights(rules);
         self.refresh();
     }
 
     /// Forme du curseur par défaut (réglages).
-    pub fn set_cursor(&mut self, shape: sshrust_terminal::CursorShape) {
+    pub fn set_cursor(&mut self, shape: roselet_terminal::CursorShape) {
         self.engine.set_default_cursor(shape);
         self.refresh();
     }
@@ -366,7 +366,7 @@ impl Tab {
     }
 
     /// Lance les actions à la connexion (session qui vient de s'ouvrir).
-    pub fn start_logon(&mut self, actions: Vec<sshrust_core::LogonAction>) {
+    pub fn start_logon(&mut self, actions: Vec<roselet_core::LogonAction>) {
         self.secret_request = None;
         self.logon = LogonRun::new(actions, Instant::now());
     }
@@ -558,7 +558,7 @@ impl Tab {
     pub fn send_snippet(&mut self, command: &str, run: bool) {
         self.engine.scroll_to_bottom();
         self.refresh();
-        self.send(Command::Write(sshrust_terminal::encode_snippet(
+        self.send(Command::Write(roselet_terminal::encode_snippet(
             command, run,
         )));
     }
@@ -590,7 +590,7 @@ impl Tab {
                 return self
                     .engine
                     .hovered_link()
-                    .filter(|uri| sshrust_terminal::is_openable(uri))
+                    .filter(|uri| roselet_terminal::is_openable(uri))
                     .map(str::to_owned);
             }
             TerminalEvent::SelectionStart {
@@ -668,7 +668,7 @@ impl Tab {
 pub(crate) mod tests {
     use super::*;
 
-    use sshrust_core::{CloseReason, HostAuth, HostKeyPolicy, Target};
+    use roselet_core::{CloseReason, HostAuth, HostKeyPolicy, Target};
 
     pub(crate) fn tab() -> Tab {
         let connection = Connection {
@@ -682,7 +682,7 @@ pub(crate) mod tests {
             auth: HostAuth::Password,
             jumps: Vec::new(),
             log: None,
-            protocol: sshrust_core::Protocol::Ssh,
+            protocol: roselet_core::Protocol::Ssh,
             serial: None,
             exec: None,
             local: None,
@@ -710,7 +710,7 @@ pub(crate) mod tests {
     fn lost() -> SessionEvent {
         SessionEvent::Closed(
             None,
-            CloseReason::ConnectionLost(sshrust_core::LostReason::Keepalive),
+            CloseReason::ConnectionLost(roselet_core::LostReason::Keepalive),
         )
     }
 
@@ -760,11 +760,11 @@ pub(crate) mod tests {
         };
         assert!(!t.wants_auto_reconnect(&refused));
         // Telnet : jamais de reconnexion automatique (bandeau « Reconnecter » seulement).
-        t.connection.protocol = sshrust_core::Protocol::Telnet;
+        t.connection.protocol = roselet_core::Protocol::Telnet;
         assert!(!t.wants_auto_reconnect(&lost()));
         assert!(!t.wants_auto_reconnect(&network_failure()));
         // Série non plus (câble débranché : rebrancher puis « Reconnecter »).
-        t.connection.protocol = sshrust_core::Protocol::Serial;
+        t.connection.protocol = roselet_core::Protocol::Serial;
         assert!(!t.wants_auto_reconnect(&lost()));
     }
 

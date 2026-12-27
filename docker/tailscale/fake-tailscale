@@ -1,5 +1,5 @@
 #!/bin/sh
-# Faux `tailscale` pour les essais de SSHRUST (jamais distribué) : répond à
+# Faux `tailscale` pour les essais de Roselet (jamais distribué) : répond à
 # `tailscale status --json` avec `status.json` posé à côté de ce script.
 # `mode` à côté du script : `down` = démon injoignable, `stopped` = Tailscale arrêté.
 dir=$(dirname "$0")

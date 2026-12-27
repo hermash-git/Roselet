@@ -4,18 +4,18 @@
 //! puis une commande tapée une fois et partie dans les quatre (touches encodées pour chaque
 //! terminal, comme `Tab::type_key`). Le routage dans l'app est testé dans `panes::tests`.
 //!
-//! `SSHRUST_TEST_FP=SHA256:… cargo test -p sshrust-app --test panes_docker -- --ignored --nocapture`
+//! `ROSELET_TEST_FP=SHA256:… cargo test -p roselet-app --test panes_docker -- --ignored --nocapture`
 
 use std::time::Duration;
 
 use iced::keyboard::{Key, Modifiers, key::Named};
 use iced::widget::pane_grid::Axis;
-use sshrust_app::app::{WINDOW, page_area, session_grid};
-use sshrust_app::panes::Panes;
-use sshrust_app::settings::Settings;
-use sshrust_app::theme::Theme;
-use sshrust_core::{Auth, HostKeyPolicy, Session, Shell, ShellEvent, Target, Zeroizing};
-use sshrust_terminal::{Engine, Screen, encode_key};
+use roselet_app::app::{WINDOW, page_area, session_grid};
+use roselet_app::panes::Panes;
+use roselet_app::settings::Settings;
+use roselet_app::theme::Theme;
+use roselet_core::{Auth, HostKeyPolicy, Session, Shell, ShellEvent, Target, Zeroizing};
+use roselet_terminal::{Engine, Screen, encode_key};
 
 fn target() -> Target {
     Target {
@@ -23,10 +23,10 @@ fn target() -> Target {
         port: 2222,
         user: "test".into(),
         host_key: HostKeyPolicy::Fingerprint(
-            std::env::var("SSHRUST_TEST_FP")
+            std::env::var("ROSELET_TEST_FP")
                 .ok()
                 .filter(|fp| !fp.is_empty())
-                .expect("SSHRUST_TEST_FP absente ou vide (voir docker/README.md)"),
+                .expect("ROSELET_TEST_FP absente ou vide (voir docker/README.md)"),
         ),
     }
 }
@@ -113,7 +113,7 @@ impl Term {
 fn grids(panes: &Panes) -> Vec<(usize, usize)> {
     let theme = Theme::dark();
     let metrics =
-        sshrust_app::fonts::terminal_metrics(f32::from(Settings::default().terminal_font_size));
+        roselet_app::fonts::terminal_metrics(f32::from(Settings::default().terminal_font_size));
     let area = page_area(WINDOW, &theme);
     (1..=4)
         .map(|tab| {

@@ -4,7 +4,7 @@
 //! (journaux, statistiques) sont regroupés avant d'être envoyés au plugin.
 //!
 //! Chemin vers le démon (étape 28c), choisi une fois par connexion avant toute demande : le
-//! socket, sinon `docker system dial-stdio` (même API), sinon `sudo -n`, sinon SSHRUST
+//! socket, sinon `docker system dial-stdio` (même API), sinon `sudo -n`, sinon Roselet
 //! demande à l'utilisateur s'il veut `sudo` (mot de passe gardé pour cette connexion
 //! seulement, jamais vu par le plugin).
 //!
@@ -18,13 +18,15 @@ use std::time::Duration;
 use iced::Subscription;
 use iced::futures::channel::mpsc::Sender;
 use iced::futures::{SinkExt, Stream};
-use sshrust_core::docker::{DEFAULT_SOCKET, DockerError, DockerRoute, Sudo};
-use sshrust_core::docker_cli::{self, ComposeAction};
-use sshrust_core::{Session, Zeroizing};
+use roselet_core::docker::{DEFAULT_SOCKET, DockerError, DockerRoute, Sudo};
+use roselet_core::docker_cli::{self, ComposeAction, UpOption};
+use roselet_core::stack_file::Written;
+use roselet_core::{Session, Zeroizing};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::task::JoinHandle;
 
 use crate::session::{self, Connection, SecretSlot};
+use crate::stacks::{self, Place, Stacks};
 
 /// Lancement de plugin qui a fait la demande : (entrée, numéro de lancement).
 pub type Owner = (usize, u64);
@@ -43,7 +45,7 @@ pub const MAX_STREAMS: usize = 4;
 pub const MAX_SUDO_TRIES: usize = 3;
 /// Sans réponse à la question sudo (fenêtre fermée par le verrouillage…), Docker est utilisé
 /// sans sudo.
-const SUDO_WAIT: Duration = Duration::from_secs(5 * 60);
+pub const SUDO_WAIT: Duration = Duration::from_secs(5 * 60);
 
 /// Réponse de l'utilisateur à la question sudo : `None` = sans sudo.
 #[derive(Clone, PartialEq, Eq)]
@@ -60,10 +62,9 @@ impl std::fmt::Debug for SudoAnswer {
     }
 }
 
-/// Socket Docker du serveur. `SSHRUST_DOCKER_SOCKET` le remplace (essais : faux démon).
+/// Socket Docker du serveur. `ROSELET_DOCKER_SOCKET` le remplace (essais : faux démon).
 pub fn socket() -> String {
-    std::env::var("SSHRUST_DOCKER_SOCKET")
-        .ok()
+    crate::env::var("ROSELET_DOCKER_SOCKET")
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| DEFAULT_SOCKET.to_owned())
 }
@@ -82,6 +83,8 @@ pub enum DockerCommand {
         owner: Owner,
         id: String,
         path: String,
+        /// POST sans corps (téléchargement d'une image) au lieu d'un GET.
+        post: bool,
     },
     Cancel {
         owner: Owner,
@@ -94,6 +97,27 @@ pub enum DockerCommand {
         action: ComposeAction,
         project: Option<String>,
         files: Vec<String>,
+        options: Vec<UpOption>,
+        /// Sortie envoyée au fur et à mesure.
+        live: bool,
+        /// Texte vérifié à la place d'un fichier (fichier, contenu).
+        draft: Option<(String, String)>,
+    },
+    /// Lecture d'un fichier de stack.
+    StackRead {
+        owner: Owner,
+        id: String,
+        project: String,
+        file: String,
+    },
+    /// Écriture d'un fichier de stack resté à `version` (`None` : fichier à créer).
+    StackWrite {
+        owner: Owner,
+        id: String,
+        project: String,
+        file: String,
+        content: String,
+        version: Option<String>,
     },
     /// Réponse à [`DockerEvent::NeedSudo`].
     Sudo(SudoAnswer),
@@ -105,7 +129,9 @@ impl DockerCommand {
             Self::Call { owner, .. }
             | Self::Stream { owner, .. }
             | Self::Cancel { owner, .. }
-            | Self::Compose { owner, .. } => *owner,
+            | Self::Compose { owner, .. }
+            | Self::StackRead { owner, .. }
+            | Self::StackWrite { owner, .. } => *owner,
             Self::Sudo(_) => (usize::MAX, 0),
         }
     }
@@ -115,7 +141,9 @@ impl DockerCommand {
             Self::Call { id, .. }
             | Self::Stream { id, .. }
             | Self::Cancel { id, .. }
-            | Self::Compose { id, .. } => id,
+            | Self::Compose { id, .. }
+            | Self::StackRead { id, .. }
+            | Self::StackWrite { id, .. } => id,
             Self::Sudo(_) => "",
         }
     }
@@ -125,10 +153,12 @@ impl DockerCommand {
 #[derive(Debug, Clone)]
 pub enum DockerEvent {
     Ready(UnboundedSender<DockerCommand>),
-    /// Le démon refuse l'utilisateur et sudo demande un mot de passe : SSHRUST pose la
-    /// question (`retry` = le mot de passe précédent a été refusé).
+    /// Le démon refuse l'utilisateur et sudo demande un mot de passe : Roselet pose la
+    /// question (`retry` = le mot de passe précédent a été refusé). `files` : c'est un fichier
+    /// de stack qui est refusé, pas Docker.
     NeedSudo {
         retry: bool,
+        files: bool,
     },
     /// Chemin choisi (affiché à l'utilisateur) : `true` = par sudo.
     Route {
@@ -153,6 +183,22 @@ pub enum DockerEvent {
         stdout: String,
         stderr: String,
         truncated: bool,
+    },
+    /// Fichier de stack lu (`None` : il n'existe pas) : contenu et empreinte.
+    StackFile {
+        owner: Owner,
+        id: String,
+        file: String,
+        found: Option<(String, String)>,
+        place: Place,
+    },
+    /// Fichier de stack écrit (nouvelle empreinte), ou changé entre-temps (`None` : rien
+    /// n'a été écrit).
+    StackSaved {
+        owner: Owner,
+        id: String,
+        file: String,
+        version: Option<String>,
     },
     /// Fin d'une requête : `None` = fin normale d'un flux.
     End {
@@ -200,7 +246,7 @@ async fn run(
     secret: &SecretSlot,
     socket: String,
     output: &mut Sender<(u64, DockerEvent)>,
-) -> sshrust_core::Result<()> {
+) -> roselet_core::Result<()> {
     let session = Arc::new(session::open(connection, secret).await?);
     let (commands, mut orders) = unbounded_channel();
     let _ = output.send((host_id, DockerEvent::Ready(commands))).await;
@@ -214,6 +260,9 @@ async fn run(
     let sudo = matches!(route, DockerRoute::Command(Some(_)));
     let _ = output.send((host_id, DockerEvent::Route { sudo })).await;
     let route = Arc::new(route);
+    // Fichiers des stacks déjà données par `compose ls` pendant cette connexion.
+    let (answers, asked) = unbounded_channel();
+    let stacks = Arc::new(Stacks::new(asked));
     let (results, mut done) = unbounded_channel::<DockerEvent>();
     let mut running: HashMap<(Owner, String), (bool, JoinHandle<()>)> = HashMap::new();
     let mut probe = tokio::time::interval(Duration::from_secs(15));
@@ -229,8 +278,10 @@ async fn run(
                 let Some(order) = order else { break };
                 let key = (order.owner(), order.id().to_owned());
                 match order {
-                    // Plus de question après le choix du chemin.
-                    DockerCommand::Sudo(_) => {}
+                    // Après le choix du chemin, la question vient d'un fichier de stack.
+                    DockerCommand::Sudo(answer) => {
+                        let _ = answers.send(answer);
+                    }
                     DockerCommand::Cancel { owner, id } => {
                         if let Some((_, task)) = running.remove(&key) {
                             task.abort();
@@ -260,6 +311,7 @@ async fn run(
                         let task = tokio::spawn(execute(
                             session.clone(),
                             route.clone(),
+                            stacks.clone(),
                             command,
                             results.clone(),
                         ));
@@ -270,6 +322,8 @@ async fn run(
             Some(event) = done.recv() => {
                 if let DockerEvent::Reply { owner, id, .. }
                 | DockerEvent::Output { owner, id, .. }
+                | DockerEvent::StackFile { owner, id, .. }
+                | DockerEvent::StackSaved { owner, id, .. }
                 | DockerEvent::End { owner, id, .. } = &event
                 {
                     // Annulé entre-temps : déjà terminé pour l'interface.
@@ -345,7 +399,10 @@ async fn resolve_route(
         Err(_) => return Some(command),
     }
     for attempt in 0..MAX_SUDO_TRIES {
-        let ask = DockerEvent::NeedSudo { retry: attempt > 0 };
+        let ask = DockerEvent::NeedSudo {
+            retry: attempt > 0,
+            files: false,
+        };
         let _ = output.send((host_id, ask)).await;
         let answer = loop {
             let order = match tokio::time::timeout(SUDO_WAIT, orders.recv()).await {
@@ -386,6 +443,7 @@ async fn resolve_route(
 async fn execute(
     session: Arc<Session>,
     route: Arc<DockerRoute>,
+    stacks: Arc<Stacks>,
     command: DockerCommand,
     results: UnboundedSender<DockerEvent>,
 ) {
@@ -421,8 +479,15 @@ async fn execute(
             };
             let _ = results.send(event);
         }
-        DockerCommand::Stream { owner, id, path } => {
-            let error = follow(&session, &route, owner, &id, &path, &results)
+        DockerCommand::Stream {
+            owner,
+            id,
+            path,
+            post,
+        } => {
+            let method = if post { "POST" } else { "GET" };
+            let batch = Batch::new(owner, &id, &results);
+            let error = follow(&session, &route, method, &path, batch)
                 .await
                 .err()
                 .map(|e| describe(&e));
@@ -434,11 +499,45 @@ async fn execute(
             action,
             project,
             files,
+            options,
+            live,
+            draft,
         } => {
-            let result = match docker_cli::compose_args(action, project.as_deref(), &files) {
-                Ok(args) => session.docker_cli(&route, &args, MAX_REPLY).await,
+            // Les arguments sont vérifiés d'abord tels que le plugin les donne.
+            let args = async {
+                let file = draft.as_ref().map(|(file, _)| file.as_str());
+                let project = project.as_deref();
+                let args = docker_cli::compose_args(action, project, &files, &options, file)?;
+                let Some(name) = project else {
+                    return Ok((args, DockerRoute::clone(&route)));
+                };
+                let (real, route) = stacks::compose_files(
+                    &session, &route, &stacks, action, name, &files, &results,
+                )
+                .await?;
+                let file = files.iter().position(|f| Some(f.as_str()) == file);
+                let file = file.and_then(|i| real.get(i)).map(String::as_str);
+                let args = docker_cli::compose_args(action, project, &real, &options, file)?;
+                Ok((args, route))
+            };
+            let input = draft.as_ref().map_or("", |(_, text)| text.as_str());
+            let result = match args.await {
+                Ok((args, route)) if live => {
+                    let batch = Batch::new(owner, &id, &results);
+                    compose_live(&session, &route, &args, input, batch).await
+                }
+                Ok((args, route)) => {
+                    session
+                        .docker_cli_with(&route, &args, input.as_bytes(), MAX_REPLY, &mut |_| {})
+                        .await
+                }
                 Err(e) => Err(e),
             };
+            if let Ok(out) = &result
+                && action == ComposeAction::Ls
+            {
+                stacks.learn(&out.stdout);
+            }
             let event = match result {
                 Ok(out) => DockerEvent::Output {
                     owner,
@@ -456,8 +555,163 @@ async fn execute(
             };
             let _ = results.send(event);
         }
+        DockerCommand::StackRead {
+            owner,
+            id,
+            project,
+            file,
+        } => {
+            let read = async {
+                stacks::allow(&session, &route, &stacks, &project, &file).await?;
+                let ask = Some(&results);
+                let place = stacks.place(&session, &route, &project, &file, ask).await?;
+                let files = stacks.route(&route).await;
+                let found = session.read_stack_file(&files, &place.path).await?;
+                Ok::<_, DockerError>((found, place))
+            };
+            let read = read.await;
+            if read.is_err() {
+                stacks.forget(&project, &file);
+            }
+            let event = match read {
+                Ok((found, place)) => DockerEvent::StackFile {
+                    owner,
+                    id,
+                    file,
+                    found: found.map(|f| (f.content, f.version)),
+                    place,
+                },
+                Err(e) => failed(owner, id, &e),
+            };
+            let _ = results.send(event);
+        }
+        DockerCommand::StackWrite {
+            owner,
+            id,
+            project,
+            file,
+            content,
+            version,
+        } => {
+            let write = async {
+                stacks::allow(&session, &route, &stacks, &project, &file).await?;
+                let ask = Some(&results);
+                let place = stacks.place(&session, &route, &project, &file, ask).await?;
+                let files = stacks.route(&route).await;
+                session
+                    .write_stack_file(&files, &place.path, &content, version.as_deref())
+                    .await
+            };
+            let event = match write.await {
+                Ok(written) => DockerEvent::StackSaved {
+                    owner,
+                    id,
+                    file,
+                    version: match written {
+                        Written::Saved(version) => Some(version),
+                        Written::Changed => None,
+                    },
+                },
+                Err(e) => failed(owner, id, &e),
+            };
+            let _ = results.send(event);
+        }
         DockerCommand::Cancel { .. } | DockerCommand::Sudo(_) => {}
     }
+}
+
+fn failed(owner: Owner, id: String, error: &DockerError) -> DockerEvent {
+    DockerEvent::End {
+        owner,
+        id,
+        error: Some(describe(error)),
+    }
+}
+
+/// Morceaux regroupés d'une sortie : [`STREAM_CHUNK`] au plus par envoi ; au-delà, le surplus
+/// est remplacé par une ligne qui dit combien d'octets ont été sautés.
+struct Batch {
+    owner: Owner,
+    id: String,
+    results: UnboundedSender<DockerEvent>,
+    buffer: Vec<u8>,
+    skipped: usize,
+}
+
+impl Batch {
+    fn new(owner: Owner, id: &str, results: &UnboundedSender<DockerEvent>) -> Self {
+        Self {
+            owner,
+            id: id.to_owned(),
+            results: results.clone(),
+            buffer: Vec::new(),
+            skipped: 0,
+        }
+    }
+
+    fn push(&mut self, piece: &[u8]) {
+        let room = STREAM_CHUNK.saturating_sub(self.buffer.len());
+        let take = room.min(piece.len());
+        self.buffer.extend_from_slice(&piece[..take]);
+        self.skipped += piece.len() - take;
+    }
+
+    /// `last` : fin de la sortie, tout part (même un caractère UTF-8 incomplet).
+    fn send(&mut self, last: bool) {
+        // Un caractère coupé entre deux morceaux attend la suite au lieu d'être abîmé.
+        let keep = match std::str::from_utf8(&self.buffer) {
+            Err(e) if !last && e.error_len().is_none() => self.buffer.len() - e.valid_up_to(),
+            _ => 0,
+        };
+        if self.buffer.len() == keep && self.skipped == 0 {
+            return;
+        }
+        let tail = self.buffer.split_off(self.buffer.len() - keep);
+        let mut data = String::from_utf8_lossy(&self.buffer).into_owned();
+        if self.skipped > 0 {
+            data.push_str(&format!("\n[… {} bytes skipped …]\n", self.skipped));
+            self.skipped = 0;
+        }
+        self.buffer = tail;
+        let _ = self.results.send(DockerEvent::Data {
+            owner: self.owner,
+            id: self.id.clone(),
+            data,
+        });
+    }
+}
+
+/// `docker compose` dont la sortie part au fur et à mesure (déploiement) ; le résultat ne
+/// garde que le code de sortie.
+async fn compose_live(
+    session: &Session,
+    route: &DockerRoute,
+    args: &[String],
+    input: &str,
+    mut batch: Batch,
+) -> Result<docker_cli::CliOutput, DockerError> {
+    let (pieces, mut arrived) = unbounded_channel::<Vec<u8>>();
+    let mut live = move |piece: &[u8]| {
+        let _ = pieces.send(piece.to_vec());
+    };
+    let command = session.docker_cli_with(route, args, input.as_bytes(), MAX_REPLY, &mut live);
+    tokio::pin!(command);
+    let mut tick = tokio::time::interval(STREAM_EVERY);
+    let result = loop {
+        tokio::select! {
+            result = &mut command => break result,
+            Some(piece) = arrived.recv() => batch.push(&piece),
+            _ = tick.tick() => batch.send(false),
+        }
+    };
+    while let Ok(piece) = arrived.try_recv() {
+        batch.push(&piece);
+    }
+    batch.send(true);
+    result.map(|out| docker_cli::CliOutput {
+        status: out.status,
+        ..docker_cli::CliOutput::default()
+    })
 }
 
 /// Suit un flux : les morceaux sont regroupés et envoyés au plus tous les [`STREAM_EVERY`],
@@ -466,12 +720,11 @@ async fn execute(
 async fn follow(
     session: &Session,
     route: &DockerRoute,
-    owner: Owner,
-    id: &str,
+    method: &str,
     path: &str,
-    results: &UnboundedSender<DockerEvent>,
+    mut batch: Batch,
 ) -> Result<(), DockerError> {
-    let mut stream = session.docker_stream(route, path).await?;
+    let mut stream = session.docker_stream(route, method, path).await?;
     if !(200..300).contains(&stream.status) {
         // Message d'erreur du démon (JSON court) donné tel quel.
         let mut body = Vec::new();
@@ -487,32 +740,7 @@ async fn follow(
             String::from_utf8_lossy(&body).trim()
         )));
     }
-    let mut buffer: Vec<u8> = Vec::new();
-    let mut skipped = 0usize;
     let mut tick = tokio::time::interval(STREAM_EVERY);
-    // `last` : fin du flux, tout part (même un caractère UTF-8 incomplet).
-    let send = |buffer: &mut Vec<u8>, skipped: &mut usize, last: bool| {
-        // Un caractère coupé entre deux morceaux attend la suite au lieu d'être abîmé.
-        let keep = match std::str::from_utf8(buffer) {
-            Err(e) if !last && e.error_len().is_none() => buffer.len() - e.valid_up_to(),
-            _ => 0,
-        };
-        if buffer.len() == keep && *skipped == 0 {
-            return;
-        }
-        let tail = buffer.split_off(buffer.len() - keep);
-        let mut data = String::from_utf8_lossy(buffer).into_owned();
-        if *skipped > 0 {
-            data.push_str(&format!("\n[… {skipped} bytes skipped …]\n"));
-            *skipped = 0;
-        }
-        *buffer = tail;
-        let _ = results.send(DockerEvent::Data {
-            owner,
-            id: id.to_owned(),
-            data,
-        });
-    };
     loop {
         // Le même `next()` est gardé d'un tic à l'autre : un morceau à moitié lu n'est
         // jamais abandonné par la minuterie.
@@ -521,18 +749,13 @@ async fn follow(
         let piece = loop {
             tokio::select! {
                 piece = &mut next => break piece?,
-                _ = tick.tick() => send(&mut buffer, &mut skipped, false),
+                _ = tick.tick() => batch.send(false),
             }
         };
         match piece {
-            Some(piece) => {
-                let room = STREAM_CHUNK.saturating_sub(buffer.len());
-                let take = room.min(piece.len());
-                buffer.extend_from_slice(&piece[..take]);
-                skipped += piece.len() - take;
-            }
+            Some(piece) => batch.push(&piece),
             None => {
-                send(&mut buffer, &mut skipped, true);
+                batch.send(true);
                 return Ok(());
             }
         }

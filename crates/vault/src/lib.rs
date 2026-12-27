@@ -1,4 +1,4 @@
-//! Coffre chiffré de SSHRUST : mots de passe et passphrases, protégés par un mot de passe
+//! Coffre chiffré de Roselet : mots de passe et passphrases, protégés par un mot de passe
 //! maître.
 //!
 //! Chiffrement : format **age** (`scrypt` pour dériver la clé du mot de passe maître,
@@ -388,7 +388,7 @@ mod tests {
     fn temp_path() -> PathBuf {
         static N: AtomicU32 = AtomicU32::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "sshrust-vault-{}-{}",
+            "roselet-vault-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ));

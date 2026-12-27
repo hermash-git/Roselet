@@ -2,15 +2,15 @@
 //! (`tailscale.read`) et hôtes proposés (`hosts.propose`), vérifiées d'abord par le fil du
 //! plugin (permission).
 //!
-//! Hôtes proposés : SSHRUST vérifie chaque entrée, écarte celles dont l'adresse existe déjà
+//! Hôtes proposés : Roselet vérifie chaque entrée, écarte celles dont l'adresse existe déjà
 //! et demande confirmation à CHAQUE fois. Les hôtes sont seulement ajoutés, dans le dossier
 //! du plugin : jamais supprimés ni modifiés. Leur clé d'hôte est confirmée à la première
 //! connexion, comme pour tout hôte.
 
 use iced::Task;
-use sshrust_core::hosts::normalize_folder;
-use sshrust_core::{Host, HostAuth};
-use sshrust_plugin::api::{Event, ProposedHost, Request};
+use roselet_core::hosts::normalize_folder;
+use roselet_core::{Host, HostAuth};
+use roselet_plugin::api::{Event, ProposedHost, Request};
 
 use crate::app::{App, Message, Modal};
 use crate::plugins::PluginMsg;
@@ -50,7 +50,7 @@ pub fn is_safe_address(address: &str) -> bool {
         })
 }
 
-/// Tag ACL (`tag:prod`) → tag SSHRUST (`prod`) ; `None` si inutilisable.
+/// Tag ACL (`tag:prod`) → tag Roselet (`prod`) ; `None` si inutilisable.
 fn tag(text: &str) -> Option<String> {
     let tag = text.strip_prefix("tag:").unwrap_or(text);
     (!tag.is_empty()
@@ -94,6 +94,10 @@ impl App {
             Request::TailscaleStatus { id } => self.tailscale_status(index, generation, id),
             Request::ProposeHosts { hosts } => {
                 self.propose_hosts(index, generation, hosts);
+                Task::none()
+            }
+            Request::Timer { id, seconds } => {
+                self.plugin_timer(index, id, seconds);
                 Task::none()
             }
             _ => Task::none(),
@@ -151,7 +155,7 @@ impl App {
         index: usize,
         generation: u64,
         id: String,
-        result: Result<sshrust_plugin::api::Tailnet, String>,
+        result: Result<roselet_plugin::api::Tailnet, String>,
     ) {
         let Some(run) = self
             .plugins

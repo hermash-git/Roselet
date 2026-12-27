@@ -6,17 +6,17 @@
 //!   il arrive entier, et un redimensionnement envoyé juste après lui est appliqué PENDANT
 //!   le collage, pas après.
 //!
-//! `SSHRUST_TEST_FP=SHA256:… cargo test -p sshrust-app --release --test batch_docker -- --ignored --nocapture --test-threads 1`
+//! `ROSELET_TEST_FP=SHA256:… cargo test -p roselet-app --release --test batch_docker -- --ignored --nocapture --test-threads 1`
 
 use std::time::{Duration, Instant};
 
 use iced::futures::StreamExt;
-use sshrust_app::session::{self, Command, Connection, SecretSlot, SessionEvent};
-use sshrust_app::theme::Theme;
-use sshrust_core::{
+use roselet_app::session::{self, Command, Connection, SecretSlot, SessionEvent};
+use roselet_app::theme::Theme;
+use roselet_core::{
     Auth, HostAuth, HostKeyPolicy, OUTPUT_BATCH, Protocol, Session, ShellEvent, Target, Zeroizing,
 };
-use sshrust_terminal::Engine;
+use roselet_terminal::Engine;
 
 /// Nombres écrits par le flot (`seq`) : environ 10,9 Mo avec les sauts de ligne du PTY.
 const COUNT: u32 = 1_500_000;
@@ -27,10 +27,10 @@ fn target() -> Target {
         port: 2222,
         user: "test".into(),
         host_key: HostKeyPolicy::Fingerprint(
-            std::env::var("SSHRUST_TEST_FP")
+            std::env::var("ROSELET_TEST_FP")
                 .ok()
                 .filter(|fp| !fp.is_empty())
-                .expect("SSHRUST_TEST_FP absente ou vide (voir docker/README.md)"),
+                .expect("ROSELET_TEST_FP absente ou vide (voir docker/README.md)"),
         ),
     }
 }
@@ -180,8 +180,8 @@ async fn a_five_megabyte_paste_arrives_whole_and_does_not_hold_a_resize() {
     let size = paste.len();
     let script = format!(
         "stty raw -echo; (while sleep 0.05; do stty size < /dev/tty; done) & \
-         head -c {size} > /tmp/sshrust-paste; stty sane; kill %1; \
-         seq 1 700000 | cmp - /tmp/sshrust-paste && echo COLLAGE-$((1+1)) || echo COLLAGE-RATE\r"
+         head -c {size} > /tmp/roselet-paste; stty sane; kill %1; \
+         seq 1 700000 | cmp - /tmp/roselet-paste && echo COLLAGE-$((1+1)) || echo COLLAGE-RATE\r"
     );
     commands.send(Command::Write(script.into_bytes())).unwrap();
     // Première taille affichée = le terminal est déjà en mode brut : le collage peut partir.

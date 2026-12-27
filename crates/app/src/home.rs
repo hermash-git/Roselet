@@ -6,7 +6,7 @@ use iced::widget::{
     Space, button, checkbox, column, container, mouse_area, opaque, row, scrollable, stack, text,
 };
 use iced::{Alignment, Background, Border, Color, Element, Length};
-use sshrust_core::{Host, HostAuth, Protocol, folder_ancestors, normalize_folder};
+use roselet_core::{Host, HostAuth, Protocol, folder_ancestors, normalize_folder};
 
 use crate::app::{App, Message, Modal, SECRET_INPUT, SecretKind};
 use crate::locking::VaultMessage;
@@ -693,9 +693,14 @@ impl App {
                             t!("secret-action"),
                         )
                     }
-                    SecretKind::DockerSudo { .. } => {
-                        (t!("secret-docker-sudo-title"), t!("secret-docker-sudo"))
-                    }
+                    SecretKind::DockerSudo { files, .. } => (
+                        if files {
+                            t!("secret-files-sudo-title")
+                        } else {
+                            t!("secret-docker-sudo-title")
+                        },
+                        t!("secret-docker-sudo"),
+                    ),
                     SecretKind::SessionPassword { tab, password } => {
                         let name = self
                             .tab_passwords(tab)
@@ -719,9 +724,13 @@ impl App {
                 // sudo pour Docker : ce que ça veut dire, et les mots de passe enregistrés de
                 // l'hôte utilisables sans invite.
                 let sudo = match prompt.kind {
-                    SecretKind::DockerSudo { retry } => {
-                        let mut info = column![ui::danger_box(t, t!("secret-docker-sudo-info"))]
-                            .spacing(t.spacing.x(1.0));
+                    SecretKind::DockerSudo { retry, files } => {
+                        let why = if files {
+                            t!("secret-files-sudo-info")
+                        } else {
+                            t!("secret-docker-sudo-info")
+                        };
+                        let mut info = column![ui::danger_box(t, why)].spacing(t.spacing.x(1.0));
                         if retry {
                             info = info.push(
                                 text(t!("secret-docker-sudo-retry"))
@@ -842,7 +851,7 @@ impl App {
                 let mut body = column![
                     text(t!(
                         "docker-shell-title",
-                        container = sshrust_core::docker_cli::short_container(container),
+                        container = roselet_core::docker_cli::short_container(container),
                         host = host.as_str()
                     ))
                     .size(t.text.h4)
@@ -1204,7 +1213,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use sshrust_core::{Folder, HostStore, KnownHosts};
+    use roselet_core::{Folder, HostStore, KnownHosts};
 
     use super::*;
     use crate::form::{AuthChoice, FormMessage, HostForm};
@@ -1225,7 +1234,7 @@ mod tests {
     fn dir() -> std::path::PathBuf {
         static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "sshrust-folders-{}-{}",
+            "roselet-folders-{}-{}",
             std::process::id(),
             N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));

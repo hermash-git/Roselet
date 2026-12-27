@@ -1,6 +1,6 @@
 //! Étape 2a : grille alacritty_terminal dessinée par le canvas iced, sous un flot de données.
 //!
-//! `cargo run --release -p sshrust-app --example flood [-- MÉGAOCTETS]` (20 par défaut)
+//! `cargo run --release -p roselet-app --example flood [-- MÉGAOCTETS]` (20 par défaut)
 //!
 //! Chaque image, on nourrit le moteur pendant au plus 8 ms puis on redessine. À la fin, les
 //! statistiques (intervalle entre images, durée de `draw`) sont affichées dans la console et
@@ -11,9 +11,9 @@ use std::time::{Duration, Instant};
 
 use iced::widget::canvas::{self, Canvas, Geometry};
 use iced::{Element, Length, Rectangle, Renderer, Size, Subscription, Task, mouse, window};
-use sshrust_app::fonts;
-use sshrust_app::theme::Theme;
-use sshrust_terminal::{CellMetrics, Engine, Screen, TerminalView, testdata};
+use roselet_app::fonts;
+use roselet_app::theme::Theme;
+use roselet_terminal::{CellMetrics, Engine, Screen, TerminalView, testdata};
 
 const WINDOW: Size = Size::new(1100.0, 720.0);
 const FEED_BUDGET: Duration = Duration::from_millis(8);

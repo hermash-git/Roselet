@@ -9,12 +9,12 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use iced::Task;
-use sshrust_core::Host;
-use sshrust_core::docker_cli;
-use sshrust_plugin::api::{ComposeAction, Event, Request};
+use roselet_core::Host;
+use roselet_core::docker_cli::{self, UpOption};
+use roselet_plugin::api::{ComposeAction, ComposeOption, Event, Request, StackPlace};
 use tokio::sync::mpsc::UnboundedSender;
 
-use sshrust_core::Zeroizing;
+use roselet_core::Zeroizing;
 
 use crate::app::{App, Message, Modal, SecretKind, SecretPrompt};
 use crate::docker_link::{DockerCommand, DockerEvent, Owner, SudoAnswer};
@@ -89,12 +89,20 @@ impl App {
                 path,
                 body,
             },
-            Request::DockerStream { id, path, .. } => DockerCommand::Stream { owner, id, path },
+            Request::DockerStream { id, path, post, .. } => DockerCommand::Stream {
+                owner,
+                id,
+                path,
+                post,
+            },
             Request::DockerCompose {
                 id,
                 action,
                 project,
                 files,
+                options,
+                live,
+                draft,
                 ..
             } => DockerCommand::Compose {
                 owner,
@@ -102,6 +110,32 @@ impl App {
                 action: compose_action(action),
                 project,
                 files,
+                options: options.into_iter().map(up_option).collect(),
+                live,
+                draft: draft.map(|d| (d.file, d.content)),
+            },
+            Request::StackRead {
+                id, project, file, ..
+            } => DockerCommand::StackRead {
+                owner,
+                id,
+                project,
+                file,
+            },
+            Request::StackWrite {
+                id,
+                project,
+                file,
+                content,
+                version,
+                ..
+            } => DockerCommand::StackWrite {
+                owner,
+                id,
+                project,
+                file,
+                content,
+                version,
             },
             Request::DockerShell { host, container } => {
                 self.ask_docker_shell(index, host, container);
@@ -260,7 +294,9 @@ impl App {
                 }
                 link.commands = Some(commands);
             }
-            DockerEvent::NeedSudo { retry } => self.docker_need_sudo(host_id, retry),
+            DockerEvent::NeedSudo { retry, files } => {
+                self.docker_need_sudo(host_id, retry, files);
+            }
             DockerEvent::Route { sudo } => {
                 if let Some(link) = self.docker.links.get_mut(&host_id) {
                     link.sudo = Some(sudo);
@@ -293,6 +329,40 @@ impl App {
                 };
                 self.docker_to_plugin(owner, event);
             }
+            DockerEvent::StackFile {
+                owner,
+                id,
+                file,
+                found,
+                place,
+            } => {
+                self.docker_done(host_id, owner, &id);
+                let (content, version) = found.unzip();
+                let event = Event::StackFile {
+                    id,
+                    file,
+                    content,
+                    version,
+                    place: place.container.map(|container| StackPlace {
+                        path: place.path,
+                        container,
+                    }),
+                };
+                self.docker_to_plugin(owner, event);
+            }
+            DockerEvent::StackSaved {
+                owner,
+                id,
+                file,
+                version,
+            } => {
+                self.docker_done(host_id, owner, &id);
+                let event = match version {
+                    Some(version) => Event::StackSaved { id, file, version },
+                    None => Event::StackConflict { id, file },
+                };
+                self.docker_to_plugin(owner, event);
+            }
             DockerEvent::Data { owner, id, data } => {
                 if let Some(link) = self.docker.links.get_mut(&host_id) {
                     link.last_used = Instant::now();
@@ -318,9 +388,9 @@ impl App {
         }
     }
 
-    /// Docker refuse l'utilisateur : SSHRUST demande s'il faut sudo (mot de passe mémorisé
-    /// pour cette session de SSHRUST : réutilisé sans question, sauf s'il vient d'être refusé).
-    fn docker_need_sudo(&mut self, host_id: u64, retry: bool) {
+    /// Docker (ou un fichier de stack : `files`) refuse l'utilisateur : Roselet demande s'il faut sudo (mot de passe mémorisé
+    /// pour cette session de Roselet : réutilisé sans question, sauf s'il vient d'être refusé).
+    fn docker_need_sudo(&mut self, host_id: u64, retry: bool, files: bool) {
         if retry {
             self.remembered_sudo.remove(&host_id);
         } else if let Some(secret) = self.remembered_sudo.get(&host_id).cloned() {
@@ -335,7 +405,7 @@ impl App {
         }
         self.modal = Some(Modal::Secret(SecretPrompt {
             host_id,
-            kind: SecretKind::DockerSudo { retry },
+            kind: SecretKind::DockerSudo { retry, files },
             value: Zeroizing::new(String::new()),
             remember: false,
             save_to_vault: false,
@@ -476,6 +546,16 @@ fn compose_action(action: ComposeAction) -> docker_cli::ComposeAction {
         ComposeAction::Down => docker_cli::ComposeAction::Down,
         ComposeAction::Restart => docker_cli::ComposeAction::Restart,
         ComposeAction::Pull => docker_cli::ComposeAction::Pull,
+        ComposeAction::Config => docker_cli::ComposeAction::Config,
+    }
+}
+
+fn up_option(option: ComposeOption) -> UpOption {
+    match option {
+        ComposeOption::PullAlways => UpOption::PullAlways,
+        ComposeOption::Build => UpOption::Build,
+        ComposeOption::ForceRecreate => UpOption::ForceRecreate,
+        ComposeOption::RemoveOrphans => UpOption::RemoveOrphans,
     }
 }
 
@@ -495,20 +575,29 @@ mod tests {
     }
 
     #[test]
-    fn sudo_is_asked_by_sshrust_and_kept_only_when_remembered() {
+    fn sudo_is_asked_by_roselet_and_kept_only_when_remembered() {
         let mut app = App::with(None, Settings::default(), None);
         let (tx, mut rx) = unbounded_channel();
         let mut link = Link::new();
         link.commands = Some(tx);
         app.docker.links.insert(7, link);
 
-        // Fenêtre de SSHRUST : Annuler = sans sudo.
-        app.on_docker_event(7, DockerEvent::NeedSudo { retry: false });
+        // Fenêtre de Roselet : Annuler = sans sudo.
+        app.on_docker_event(
+            7,
+            DockerEvent::NeedSudo {
+                retry: false,
+                files: false,
+            },
+        );
         assert!(matches!(
             &app.modal,
             Some(Modal::Secret(SecretPrompt {
                 host_id: 7,
-                kind: SecretKind::DockerSudo { retry: false },
+                kind: SecretKind::DockerSudo {
+                    retry: false,
+                    files: false
+                },
                 save_to_vault: false,
                 ..
             }))
@@ -518,20 +607,41 @@ mod tests {
         assert_eq!(answer(&mut rx), Some(String::new()));
 
         // Mot de passe tapé et mémorisé : envoyé à la connexion, réutilisé sans question.
-        app.on_docker_event(7, DockerEvent::NeedSudo { retry: false });
+        app.on_docker_event(
+            7,
+            DockerEvent::NeedSudo {
+                retry: false,
+                files: false,
+            },
+        );
         let _ = app.update(Message::SecretInput("pw".into()));
         let _ = app.update(Message::SecretRemember(true));
         let _ = app.update(Message::SecretSubmit);
         assert_eq!(answer(&mut rx), Some("pw".into()));
-        app.on_docker_event(7, DockerEvent::NeedSudo { retry: false });
+        app.on_docker_event(
+            7,
+            DockerEvent::NeedSudo {
+                retry: false,
+                files: false,
+            },
+        );
         assert!(app.modal.is_none(), "mémorisé : pas de question");
         assert_eq!(answer(&mut rx), Some("pw".into()));
         // Refusé par sudo : oublié et redemandé.
-        app.on_docker_event(7, DockerEvent::NeedSudo { retry: true });
+        app.on_docker_event(
+            7,
+            DockerEvent::NeedSudo {
+                retry: true,
+                files: false,
+            },
+        );
         assert!(matches!(
             &app.modal,
             Some(Modal::Secret(SecretPrompt {
-                kind: SecretKind::DockerSudo { retry: true },
+                kind: SecretKind::DockerSudo {
+                    retry: true,
+                    files: false
+                },
                 ..
             }))
         ));
@@ -544,7 +654,7 @@ mod tests {
     }
 
     #[test]
-    fn a_container_shell_opens_only_after_sshrust_asks_and_uses_sudo_when_needed() {
+    fn a_container_shell_opens_only_after_roselet_asks_and_uses_sudo_when_needed() {
         let mut app = crate::chain::tests::app();
         let request = || Request::DockerShell {
             host: 4,
@@ -569,7 +679,7 @@ mod tests {
         );
         assert!(app.modal.is_none());
 
-        // Fenêtre de SSHRUST ; Annuler = rien n'est ouvert.
+        // Fenêtre de Roselet ; Annuler = rien n'est ouvert.
         let _ = app.plugin_docker_request(0, 0, request());
         assert!(matches!(
             &app.modal,

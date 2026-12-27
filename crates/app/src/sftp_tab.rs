@@ -9,8 +9,8 @@ use iced::widget::{
     Space, column, container, mouse_area, progress_bar, row, scrollable, text, text_input,
 };
 use iced::{Alignment, Background, Border, Element, Length, keyboard};
-use sshrust_core::sftp::{list_local, remote_join, remote_parent};
-use sshrust_core::{BatchProgress, BatchSummary, CancelFlag, Entry};
+use roselet_core::sftp::{list_local, remote_join, remote_parent};
+use roselet_core::{BatchProgress, BatchSummary, CancelFlag, Entry};
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::i18n::{self, Lang};
@@ -784,7 +784,7 @@ fn pane_view<'a>(
             .unwrap_or_default();
         let mode = entry
             .permissions
-            .map(sshrust_core::sftp::permissions_string)
+            .map(roselet_core::sftp::permissions_string)
             .unwrap_or_default();
         // Fichier lisible ou modifiable par tous : droits en couleur d'alerte.
         let mode_color = match entry.permissions {
@@ -894,13 +894,13 @@ pub fn human_duration(secs: f64) -> String {
 mod tests {
     use super::*;
 
-    use sshrust_core::{EntryKind, HostAuth, HostKeyPolicy, Target};
+    use roselet_core::{EntryKind, HostAuth, HostKeyPolicy, Target};
 
     fn temp_home() -> PathBuf {
         use std::sync::atomic::{AtomicU32, Ordering};
         static N: AtomicU32 = AtomicU32::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "sshrust-sftptab-{}-{}",
+            "roselet-sftptab-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::Relaxed)
         ));
@@ -921,7 +921,7 @@ mod tests {
             auth: HostAuth::Password,
             jumps: Vec::new(),
             log: None,
-            protocol: sshrust_core::Protocol::Ssh,
+            protocol: roselet_core::Protocol::Ssh,
             serial: None,
             exec: None,
             local: None,

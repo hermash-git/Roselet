@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use roselet_plugin_api::Permission;
 use serde::{Deserialize, Serialize};
-use sshrust_plugin_api::Permission;
 
 use crate::Found;
 
@@ -28,7 +28,7 @@ pub struct Approval {
     pub docker_hosts: Vec<u64>,
 }
 
-/// Ce que SSHRUST peut faire d'un plugin trouvé.
+/// Ce que Roselet peut faire d'un plugin trouvé.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Status {
     /// Jamais accordé : à demander.
@@ -55,8 +55,9 @@ pub struct Installed {
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct File {
+    /// Lus un par un : un accord illisible ne doit pas bloquer les autres plugins.
     #[serde(default)]
-    plugin: BTreeMap<String, Approval>,
+    plugin: BTreeMap<String, toml::Value>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     installed: BTreeMap<String, Installed>,
 }
@@ -66,6 +67,9 @@ struct File {
 pub struct Approvals {
     path: PathBuf,
     entries: BTreeMap<String, Approval>,
+    /// Accords que cette version ne comprend pas (permission d'une version suivante) : ils
+    /// n'accordent rien ici et sont réécrits tels quels.
+    unreadable: BTreeMap<String, toml::Value>,
     installed: BTreeMap<String, Installed>,
 }
 
@@ -78,9 +82,22 @@ impl Approvals {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => File::default(),
             Err(e) => return Err(e.to_string()),
         };
+        let mut entries = BTreeMap::new();
+        let mut unreadable = BTreeMap::new();
+        for (id, value) in file.plugin {
+            match value.clone().try_into::<Approval>() {
+                Ok(approval) => {
+                    entries.insert(id, approval);
+                }
+                Err(_) => {
+                    unreadable.insert(id, value);
+                }
+            }
+        }
         Ok(Self {
             path: path.to_owned(),
-            entries: file.plugin,
+            entries,
+            unreadable,
             installed: file.installed,
         })
     }
@@ -136,6 +153,7 @@ impl Approvals {
             Some(old) if granted.contains(&Permission::Docker) => old.docker_hosts.clone(),
             _ => Vec::new(),
         };
+        self.unreadable.remove(&found.manifest.id);
         self.entries.insert(
             found.manifest.id.clone(),
             Approval {
@@ -196,7 +214,15 @@ impl Approvals {
                 changed.push(id.clone());
             }
         }
-        if !changed.is_empty() {
+        let mut save = !changed.is_empty();
+        for value in self.unreadable.values_mut() {
+            if let Some(hosts) = value.get_mut("docker_hosts").and_then(|v| v.as_array_mut()) {
+                let before = hosts.len();
+                hosts.retain(|h| h.as_integer() != i64::try_from(host).ok());
+                save |= hosts.len() != before;
+            }
+        }
+        if save {
             self.save()?;
         }
         Ok(changed)
@@ -204,7 +230,7 @@ impl Approvals {
 
     /// Oublie l'accord (plugin supprimé).
     pub fn forget(&mut self, id: &str) -> std::io::Result<()> {
-        if self.entries.remove(id).is_some() {
+        if self.entries.remove(id).is_some() | self.unreadable.remove(id).is_some() {
             self.save()?;
         }
         Ok(())
@@ -225,13 +251,19 @@ impl Approvals {
     /// nouvelle clé).
     pub fn uninstalled(&mut self, id: &str) -> std::io::Result<()> {
         self.entries.remove(id);
+        self.unreadable.remove(id);
         self.installed.remove(id);
         self.save()
     }
 
     fn save(&self) -> std::io::Result<()> {
+        let mut plugin = self.unreadable.clone();
+        for (id, approval) in &self.entries {
+            let value = toml::Value::try_from(approval).map_err(std::io::Error::other)?;
+            plugin.insert(id.clone(), value);
+        }
         let file = File {
-            plugin: self.entries.clone(),
+            plugin,
             installed: self.installed.clone(),
         };
         let text = toml::to_string(&file).map_err(std::io::Error::other)?;
@@ -363,7 +395,61 @@ mod tests {
     fn an_unreadable_file_grants_nothing() {
         let dir = crate::files::temp_dir();
         let path = dir.join("plugins.toml");
-        std::fs::write(&path, "[plugin.hello]\nsha256 = 12\n").unwrap();
+        std::fs::write(&path, "[plugin.hello\nsha256 = 12\n").unwrap();
         assert!(Approvals::load(&path).is_err());
+    }
+
+    /// Accord écrit par une version suivante de l'app : seul ce plugin est bloqué, et son
+    /// accord revient intact avec cette version.
+    #[test]
+    fn an_unknown_permission_blocks_only_its_plugin_and_is_kept() {
+        let dir = crate::files::temp_dir();
+        let path = dir.join("plugins.toml");
+        let future = "asked = [\"docker\", \"docker.future\"]\n\
+                      granted = [\"docker\", \"docker.future\"]\n\
+                      enabled = true\ndocker_hosts = [3, 9]\n";
+        std::fs::write(
+            &path,
+            format!(
+                "[plugin.docker]\nsha256 = \"dd\"\n{future}\n\
+                 [plugin.hello]\nsha256 = \"aa\"\nasked = [\"storage\"]\n\
+                 granted = [\"storage\"]\nenabled = true\n\n\
+                 [installed.docker]\nrepo = \"a/b\"\nkey = \"K\"\n"
+            ),
+        )
+        .unwrap();
+        let mut approvals = Approvals::load(&path).unwrap();
+        let hello = found("aa", "\"storage\"");
+        assert_eq!(
+            approvals.status(&hello),
+            Status::Ready(vec![Permission::Storage])
+        );
+        assert!(approvals.get("docker").is_none(), "rien n'est accordé");
+        let mut docker = found("dd", "\"docker\"");
+        docker.manifest.id = "docker".into();
+        assert_eq!(approvals.status(&docker), Status::New);
+
+        // Un autre accord change, un hôte est supprimé : le reste est réécrit tel quel.
+        approvals.set_enabled("hello", false).unwrap();
+        assert!(approvals.forget_docker_host(3).unwrap().is_empty());
+        let raw = |path: &Path| -> toml::Table {
+            toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
+        };
+        let expected: toml::Table =
+            toml::from_str(&format!("sha256 = \"dd\"\n{}", future.replace("3, ", ""))).unwrap();
+        assert_eq!(raw(&path)["plugin"]["docker"].as_table(), Some(&expected));
+        let mut approvals = Approvals::load(&path).unwrap();
+        assert_eq!(approvals.status(&hello), Status::Disabled);
+        assert!(approvals.installed("docker").is_some());
+
+        // Réautorisé ici, ou oublié : l'ancien accord disparaît.
+        approvals.approve(&docker, &[Permission::Docker]).unwrap();
+        let mut approvals = Approvals::load(&path).unwrap();
+        assert_eq!(
+            approvals.get("docker").unwrap().docker_hosts,
+            Vec::<u64>::new()
+        );
+        approvals.uninstalled("docker").unwrap();
+        assert!(raw(&path)["plugin"].get("docker").is_none());
     }
 }

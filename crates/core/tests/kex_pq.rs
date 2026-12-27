@@ -1,18 +1,18 @@
 //! Échange de clés post-quantique, sans Docker : un serveur russh local (127.0.0.1, port
-//! libre) propose une liste choisie ; on vérifie ce que le client SSHRUST négocie.
+//! libre) propose une liste choisie ; on vérifie ce que le client Roselet négocie.
 //!
 //! Le serveur de test OpenSSH 9.2 ne connaît pas ML-KEM (arrivé dans OpenSSH 9.9) : c'est
 //! ici qu'est prouvé l'échange `mlkem768x25519-sha256` de bout en bout.
 //!
-//! `cargo test -p sshrust-core --test kex_pq`
+//! `cargo test -p roselet-core --test kex_pq`
 
 use std::borrow::Cow;
 use std::sync::Arc;
 
+use roselet_core::{Auth, HostKeyPolicy, Session, Target, Zeroizing};
 use russh::keys::PrivateKey;
 use russh::keys::ssh_key::{Algorithm, HashAlg};
 use russh::{Preferred, kex, server};
-use sshrust_core::{Auth, HostKeyPolicy, Session, Target, Zeroizing};
 
 /// Serveur qui accepte n'importe quel mot de passe (test local uniquement).
 struct AcceptAll;

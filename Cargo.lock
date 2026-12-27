@@ -4248,6 +4248,125 @@ dependencies = [
 ]
 
 [[package]]
+name = "roselet-app"
+version = "0.5.0"
+dependencies = [
+ "directories",
+ "fluent-bundle",
+ "fontdb",
+ "iced",
+ "jiff",
+ "minisign-verify",
+ "png",
+ "regex-automata",
+ "rfd",
+ "roselet-core",
+ "roselet-plugin",
+ "roselet-terminal",
+ "roselet-vault",
+ "serde",
+ "serde_json",
+ "serialport",
+ "sys-locale",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "ttf-parser",
+ "unic-langid",
+ "ureq",
+ "webbrowser",
+ "winresource",
+]
+
+[[package]]
+name = "roselet-core"
+version = "0.5.0"
+dependencies = [
+ "alacritty_terminal",
+ "crossterm",
+ "rand",
+ "russh",
+ "russh-sftp",
+ "serde",
+ "serialport",
+ "sha2",
+ "ssh2-config",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "zeroize",
+]
+
+[[package]]
+name = "roselet-plugin"
+version = "0.5.0"
+dependencies = [
+ "blake2",
+ "ed25519-dalek",
+ "minisign-verify",
+ "roselet-plugin",
+ "roselet-plugin-api",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+ "toml 1.2.3+spec-1.1.0",
+ "wasmi",
+ "wat",
+]
+
+[[package]]
+name = "roselet-plugin-api"
+version = "0.5.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "roselet-plugin-hello"
+version = "0.1.0"
+dependencies = [
+ "roselet-plugin-sdk",
+]
+
+[[package]]
+name = "roselet-plugin-sdk"
+version = "0.5.0"
+dependencies = [
+ "roselet-plugin-api",
+ "serde_json",
+]
+
+[[package]]
+name = "roselet-plugin-tailscale"
+version = "0.1.1"
+dependencies = [
+ "roselet-plugin-sdk",
+]
+
+[[package]]
+name = "roselet-terminal"
+version = "0.5.0"
+dependencies = [
+ "alacritty_terminal",
+ "iced",
+ "roselet-core",
+ "tokio",
+ "ttf-parser",
+]
+
+[[package]]
+name = "roselet-vault"
+version = "0.5.0"
+dependencies = [
+ "age",
+ "serde",
+ "thiserror 2.0.21",
+ "toml 1.2.3+spec-1.1.0",
+ "zeroize",
+]
+
+[[package]]
 name = "roxmltree"
 version = "0.21.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5117,131 +5236,6 @@ dependencies = [
  "log",
  "thiserror 2.0.21",
  "wildmatch",
-]
-
-[[package]]
-name = "sshrust-app"
-version = "0.4.2"
-dependencies = [
- "directories",
- "fluent-bundle",
- "fontdb",
- "iced",
- "jiff",
- "minisign-verify",
- "png",
- "regex-automata",
- "rfd",
- "serde",
- "serde_json",
- "serialport",
- "sshrust-core",
- "sshrust-plugin",
- "sshrust-terminal",
- "sshrust-vault",
- "sys-locale",
- "tokio",
- "toml 1.2.3+spec-1.1.0",
- "ttf-parser",
- "unic-langid",
- "ureq",
- "webbrowser",
-]
-
-[[package]]
-name = "sshrust-core"
-version = "0.4.2"
-dependencies = [
- "alacritty_terminal",
- "crossterm",
- "rand",
- "russh",
- "russh-sftp",
- "serde",
- "serialport",
- "ssh2-config",
- "thiserror 2.0.21",
- "tokio",
- "toml 1.2.3+spec-1.1.0",
- "zeroize",
-]
-
-[[package]]
-name = "sshrust-plugin"
-version = "0.4.2"
-dependencies = [
- "blake2",
- "ed25519-dalek",
- "minisign-verify",
- "serde",
- "serde_json",
- "sha2",
- "sshrust-plugin",
- "sshrust-plugin-api",
- "thiserror 2.0.21",
- "toml 1.2.3+spec-1.1.0",
- "wasmi",
- "wat",
-]
-
-[[package]]
-name = "sshrust-plugin-api"
-version = "0.4.2"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "sshrust-plugin-docker"
-version = "0.2.0"
-dependencies = [
- "serde_json",
- "sshrust-plugin-sdk",
-]
-
-[[package]]
-name = "sshrust-plugin-hello"
-version = "0.1.0"
-dependencies = [
- "sshrust-plugin-sdk",
-]
-
-[[package]]
-name = "sshrust-plugin-sdk"
-version = "0.4.2"
-dependencies = [
- "serde_json",
- "sshrust-plugin-api",
-]
-
-[[package]]
-name = "sshrust-plugin-tailscale"
-version = "0.1.0"
-dependencies = [
- "sshrust-plugin-sdk",
-]
-
-[[package]]
-name = "sshrust-terminal"
-version = "0.4.2"
-dependencies = [
- "alacritty_terminal",
- "iced",
- "sshrust-core",
- "tokio",
- "ttf-parser",
-]
-
-[[package]]
-name = "sshrust-vault"
-version = "0.4.2"
-dependencies = [
- "age",
- "serde",
- "thiserror 2.0.21",
- "toml 1.2.3+spec-1.1.0",
- "zeroize",
 ]
 
 [[package]]
@@ -6748,6 +6742,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "winresource"
+version = "0.1.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a2bc6d36480b829272a5bdabf08e6dca8004761c1da7e35efef800540c66221b"
+dependencies = [
+ "toml 1.2.3+spec-1.1.0",
+ "version_check",
 ]
 
 [[package]]

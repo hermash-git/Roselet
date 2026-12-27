@@ -1,7 +1,7 @@
 //! Polices embarquées : Inter (interface) et JetBrains Mono (terminal), licence OFL 1.1.
 
 use iced::Font;
-use sshrust_terminal::CellMetrics;
+use roselet_terminal::CellMetrics;
 
 pub const MONO_REGULAR: &[u8] = include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf");
 const MONO_BOLD: &[u8] = include_bytes!("../assets/fonts/JetBrainsMono-Bold.ttf");
@@ -12,7 +12,7 @@ const UI_MEDIUM: &[u8] = include_bytes!("../assets/fonts/Inter-Medium.ttf");
 const UI_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Inter-SemiBold.ttf");
 const UI_BOLD: &[u8] = include_bytes!("../assets/fonts/Inter-Bold.ttf");
 
-/// Icône de la fenêtre (générée par `cargo run -p sshrust-app --example icon`).
+/// Icône de la fenêtre (générée par `cargo run -p roselet-app --example icon`).
 const ICON_PNG: &[u8] = include_bytes!("../assets/icons/64x64.png");
 
 /// Icône de la fenêtre, décodée depuis le PNG embarqué (`None` si illisible).

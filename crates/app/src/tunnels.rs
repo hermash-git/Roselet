@@ -14,7 +14,7 @@ use iced::widget::{
     Space, checkbox, column, container, mouse_area, opaque, pick_list, row, scrollable, stack, text,
 };
 use iced::{Alignment, Background, Border, Color, Element, Length, Task};
-use sshrust_core::{Host, TunnelKind, TunnelSpec};
+use roselet_core::{Host, TunnelKind, TunnelSpec};
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::app::{App, Message};

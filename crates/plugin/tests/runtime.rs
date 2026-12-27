@@ -4,8 +4,8 @@ mod common;
 
 use std::time::Instant;
 
-use sshrust_plugin::api::{API, Event, Permission, View};
-use sshrust_plugin::{LoadError, Plugin, RunError};
+use roselet_plugin::api::{API, Event, Permission, View};
+use roselet_plugin::{LoadError, Plugin, RunError};
 
 fn init() -> Event {
     Event::Init {
@@ -66,9 +66,9 @@ fn growing_memory_past_the_limit_stops_the_plugin() {
     // Une mémoire initiale trop grande est refusée dès le chargement.
     let big = wat::parse_str(
         r#"(module (memory (export "memory") 2000)
-          (func (export "sshrust_api") (result i32) i32.const 1)
-          (func (export "sshrust_alloc") (param i32) (result i32) i32.const 0)
-          (func (export "sshrust_handle") (param i32 i32) (result i64) i64.const 0))"#,
+          (func (export "roselet_api") (result i32) i32.const 1)
+          (func (export "roselet_alloc") (param i32) (result i32) i32.const 0)
+          (func (export "roselet_handle") (param i32 i32) (result i64) i64.const 0))"#,
     )
     .unwrap();
     assert!(matches!(Plugin::load(&big), Err(LoadError::Start(_))));
@@ -91,7 +91,7 @@ fn imports_are_refused() {
 fn a_start_function_is_refused() {
     let wasm = common::module(
         r#"(func $boot) (start $boot)
-           (func (export "sshrust_handle") (param i32 i32) (result i64) i64.const 0)"#,
+           (func (export "roselet_handle") (param i32 i32) (result i64) i64.const 0)"#,
     );
     assert!(matches!(
         Plugin::load(&wasm),
@@ -100,23 +100,46 @@ fn a_start_function_is_refused() {
 }
 
 #[test]
+fn plugins_built_before_the_new_name_still_run() {
+    let module = |handle: &str| {
+        wat::parse_str(format!(
+            r#"(module (memory (export "memory") 4)
+              (data (i32.const 1024) "{{}}")
+              (func (export "sshrust_api") (result i32) i32.const 1)
+              (func (export "sshrust_alloc") (param i32) (result i32) i32.const 131072)
+              (func (export "{handle}") (param i32 i32) (result i64)
+                (i64.const {})))"#,
+            (1024u64 << 32) | 2
+        ))
+        .unwrap()
+    };
+    let mut plugin = Plugin::load(&module("sshrust_handle")).unwrap();
+    assert_eq!(plugin.handle(&init()).unwrap().view, None);
+    // Anciens et nouveaux noms mélangés : refusé.
+    assert!(matches!(
+        Plugin::load(&module("roselet_handle")),
+        Err(LoadError::Export(e)) if e.starts_with("roselet_handle")
+    ));
+}
+
+#[test]
 fn exports_and_api_version_are_checked() {
     let missing = common::module("");
     assert!(matches!(
         Plugin::load(&missing),
-        Err(LoadError::Export(e)) if e.starts_with("sshrust_handle")
+        Err(LoadError::Export(e)) if e.starts_with("roselet_handle")
     ));
     let wrong_type =
-        common::module(r#"(func (export "sshrust_handle") (param i32) (result i32) i32.const 0)"#);
+        common::module(r#"(func (export "roselet_handle") (param i32) (result i32) i32.const 0)"#);
     assert!(matches!(
         Plugin::load(&wrong_type),
         Err(LoadError::Export(_))
     ));
     let future = wat::parse_str(
         r#"(module (memory (export "memory") 1)
-          (func (export "sshrust_api") (result i32) i32.const 2)
-          (func (export "sshrust_alloc") (param i32) (result i32) i32.const 0)
-          (func (export "sshrust_handle") (param i32 i32) (result i64) i64.const 0))"#,
+          (func (export "roselet_api") (result i32) i32.const 2)
+          (func (export "roselet_alloc") (param i32) (result i32) i32.const 0)
+          (func (export "roselet_handle") (param i32 i32) (result i64) i64.const 0))"#,
     )
     .unwrap();
     assert_eq!(
@@ -201,10 +224,10 @@ fn a_trap_is_reported_as_a_crash() {
 }
 
 #[test]
-fn endless_recursion_is_a_crash_of_the_plugin_not_of_sshrust() {
+fn endless_recursion_is_a_crash_of_the_plugin_not_of_roselet() {
     let wasm = common::module(
         r#"(func $down (call $down))
-           (func (export "sshrust_handle") (param i32 i32) (result i64)
+           (func (export "roselet_handle") (param i32 i32) (result i64)
              (call $down) (i64.const 0))"#,
     );
     let mut plugin = Plugin::load(&wasm).unwrap();

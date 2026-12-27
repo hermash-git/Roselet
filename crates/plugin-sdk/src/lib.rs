@@ -1,10 +1,10 @@
-//! Écrire un plugin SSHRUST en Rust (API 0.1, INSTABLE).
+//! Écrire un plugin Roselet en Rust (API 0.1, INSTABLE).
 //!
 //! Un plugin implémente [`Plugin`] et se déclare avec [`plugin!`], qui écrit les exports
-//! attendus par SSHRUST. Il se compile pour `wasm32-unknown-unknown` en `cdylib` :
+//! attendus par Roselet. Il se compile pour `wasm32-unknown-unknown` en `cdylib` :
 //!
 //! ```ignore
-//! use sshrust_plugin_sdk::{Plugin, api::{Event, Response}};
+//! use roselet_plugin_sdk::{Plugin, api::{Event, Response}};
 //!
 //! #[derive(Default)]
 //! struct Hello;
@@ -15,13 +15,13 @@
 //!     }
 //! }
 //!
-//! sshrust_plugin_sdk::plugin!(Hello);
+//! roselet_plugin_sdk::plugin!(Hello);
 //! ```
 //!
 //! Le module ne peut rien importer : pas de fichiers, pas de réseau, pas d'horloge. Tout passe
-//! par les [`api::Request`] que SSHRUST vérifie contre les permissions accordées.
+//! par les [`api::Request`] que Roselet vérifie contre les permissions accordées.
 
-pub use sshrust_plugin_api as api;
+pub use roselet_plugin_api as api;
 
 use std::sync::Mutex;
 
@@ -32,34 +32,34 @@ pub trait Plugin: Default + Send + 'static {
     fn handle(&mut self, event: Event) -> Response;
 }
 
-/// Déclare le plugin : écrit les exports `sshrust_api`, `sshrust_alloc` et `sshrust_handle`.
+/// Déclare le plugin : écrit les exports `roselet_api`, `roselet_alloc` et `roselet_handle`.
 #[macro_export]
 macro_rules! plugin {
     ($plugin:ty) => {
-        static __SSHRUST_PLUGIN: ::std::sync::Mutex<::core::option::Option<$plugin>> =
+        static __ROSELET_PLUGIN: ::std::sync::Mutex<::core::option::Option<$plugin>> =
             ::std::sync::Mutex::new(::core::option::Option::None);
 
         #[allow(unsafe_code)]
         #[unsafe(no_mangle)]
-        pub extern "C" fn sshrust_api() -> i32 {
+        pub extern "C" fn roselet_api() -> i32 {
             $crate::api::API_NUMBER
         }
 
         #[allow(unsafe_code)]
         #[unsafe(no_mangle)]
-        pub extern "C" fn sshrust_alloc(len: i32) -> i32 {
+        pub extern "C" fn roselet_alloc(len: i32) -> i32 {
             $crate::__rt::alloc(len)
         }
 
         #[allow(unsafe_code)]
         #[unsafe(no_mangle)]
-        pub extern "C" fn sshrust_handle(ptr: i32, len: i32) -> i64 {
-            $crate::__rt::handle(&__SSHRUST_PLUGIN, ptr, len)
+        pub extern "C" fn roselet_handle(ptr: i32, len: i32) -> i64 {
+            $crate::__rt::handle(&__ROSELET_PLUGIN, ptr, len)
         }
     };
 }
 
-/// Mécanique des exports (utilisée par [`plugin!`]), SANS `unsafe` : SSHRUST écrit
+/// Mécanique des exports (utilisée par [`plugin!`]), SANS `unsafe` : Roselet écrit
 /// l'événement dans le tampon `INPUT` réservé par `alloc`, la réponse reste dans `OUTPUT`
 /// jusqu'à l'appel suivant.
 #[doc(hidden)]

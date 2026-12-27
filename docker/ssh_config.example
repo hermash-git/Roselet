@@ -1,4 +1,4 @@
-# Exemple pour tester l'import (SSHRUST_SSH_CONFIG=docker/ssh_config.example).
+# Exemple pour tester l'import (ROSELET_SSH_CONFIG=docker/ssh_config.example).
 # N'est PAS lu par votre client ssh.
 
 Host sshrust-docker

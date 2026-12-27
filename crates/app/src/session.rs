@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use iced::Subscription;
 use iced::futures::channel::mpsc::Sender;
 use iced::futures::{SinkExt, Stream};
-use sshrust_core::{
+use roselet_core::{
     Auth, CloseReason, ConnectOptions, HostAuth, LostReason, Protocol, Session, ShellEvent, Target,
     Zeroizing, local_shell::LocalSpec, serial::SerialSettings,
 };
@@ -154,7 +154,7 @@ impl Connection {
                 host: String::new(),
                 port: 0,
                 user: String::new(),
-                host_key: sshrust_core::HostKeyPolicy::Fingerprint(String::new()),
+                host_key: roselet_core::HostKeyPolicy::Fingerprint(String::new()),
             },
             auth: HostAuth::Password,
             jumps: Vec::new(),
@@ -237,7 +237,7 @@ impl Outbox {
 #[derive(Debug, Clone)]
 pub enum SessionEvent {
     /// Session ouverte : canal d'ordres et algorithmes négociés (barre d'état).
-    Ready(UnboundedSender<Command>, Option<sshrust_core::Algorithms>),
+    Ready(UnboundedSender<Command>, Option<roselet_core::Algorithms>),
     Output(Vec<u8>),
     /// Journal ouvert (chemin du fichier) ou impossible à ouvrir (la session continue).
     Log(Result<std::path::PathBuf, String>),
@@ -278,13 +278,12 @@ pub fn stream(
     })
 }
 
-/// Réglages de connexion ; `SSHRUST_KEEPALIVE_SECS` raccourcit l'intervalle de keepalive
+/// Réglages de connexion ; `ROSELET_KEEPALIVE_SECS` raccourcit l'intervalle de keepalive
 /// pour les essais (détection d'une coupure en ~3 × l'intervalle).
 pub(crate) fn connect_options() -> ConnectOptions {
     let mut options = ConnectOptions::default();
-    if let Some(secs) = std::env::var("SSHRUST_KEEPALIVE_SECS")
-        .ok()
-        .and_then(|v| v.parse::<u64>().ok())
+    if let Some(secs) =
+        crate::env::var("ROSELET_KEEPALIVE_SECS").and_then(|v| v.parse::<u64>().ok())
     {
         options.keepalive_interval = std::time::Duration::from_secs(secs.max(1));
     }
@@ -311,7 +310,7 @@ fn auth(method: &HostAuth, secret: Option<Zeroizing<String>>) -> Auth {
 pub(crate) async fn open(
     connection: &Connection,
     secret: &SecretSlot,
-) -> sshrust_core::Result<Session> {
+) -> roselet_core::Result<Session> {
     let (secret, mut jump_secrets) = secret.take_all();
     jump_secrets.resize_with(connection.jumps.len(), || None);
     let options = connect_options();
@@ -322,7 +321,7 @@ pub(crate) async fn open(
             None => Session::connect_with(&hop.target, &auth, options).await,
             Some(via) => via.connect_through(&hop.target, &auth, options).await,
         };
-        route = Some(session.map_err(|e| sshrust_core::Error::Jump {
+        route = Some(session.map_err(|e| roselet_core::Error::Jump {
             jump: hop.name.clone(),
             source: Box::new(e),
         })?);
@@ -337,7 +336,7 @@ pub(crate) async fn open(
     }
 }
 
-// `sshrust_core::Error` dépasse 128 octets sous Windows (types réseau plus gros) : une seule
+// `roselet_core::Error` dépasse 128 octets sous Windows (types réseau plus gros) : une seule
 // erreur par session, en fin de connexion, donc aucun coût mesurable à ne pas l'encapsuler.
 #[allow(clippy::result_large_err)]
 async fn run(
@@ -345,7 +344,7 @@ async fn run(
     connection: &Connection,
     secret: &SecretSlot,
     output: &mut Sender<(TabId, SessionEvent)>,
-) -> sshrust_core::Result<()> {
+) -> roselet_core::Result<()> {
     if let Some(spec) = &connection.local {
         return run_local(id, connection, spec, output).await;
     }
@@ -379,7 +378,7 @@ async fn run(
             },
             // Étape 26 : une sortie emporte ce qui est déjà arrivé (moins de messages vers
             // l'interface pendant un flot, sans attente ajoutée).
-            event = shell.next_batch(sshrust_core::OUTPUT_BATCH) => match event {
+            event = shell.next_batch(roselet_core::OUTPUT_BATCH) => match event {
                 Some(ShellEvent::Output(bytes)) => {
                     if let Some(log) = &log {
                         log.write(&bytes);
@@ -439,14 +438,14 @@ async fn start_log(
 }
 
 /// Session Telnet (étape 24) : connexion TCP en clair, négociation minimale du cœur
-/// (`sshrust_core::telnet`), mêmes événements qu'une session SSH (sans algorithmes).
+/// (`roselet_core::telnet`), mêmes événements qu'une session SSH (sans algorithmes).
 #[allow(clippy::result_large_err)]
 async fn run_telnet(
     id: TabId,
     connection: &Connection,
     output: &mut Sender<(TabId, SessionEvent)>,
-) -> sshrust_core::Result<()> {
-    use sshrust_core::telnet::{self, Telnet};
+) -> roselet_core::Result<()> {
+    use roselet_core::telnet::{self, Telnet};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     let target = &connection.target;
@@ -460,7 +459,7 @@ async fn run_telnet(
 
     let lost = |e: std::io::Error| CloseReason::ConnectionLost(LostReason::Network(e.to_string()));
     // Une lecture prend tout ce qui attend dans le tampon du système (regroupement, étape 26).
-    let mut buffer = vec![0u8; sshrust_core::OUTPUT_BATCH];
+    let mut buffer = vec![0u8; roselet_core::OUTPUT_BATCH];
     let mut outbox = Outbox::default();
     let reason = loop {
         tokio::select! {
@@ -530,14 +529,14 @@ async fn run_serial(
     id: TabId,
     connection: &Connection,
     output: &mut Sender<(TabId, SessionEvent)>,
-) -> sshrust_core::Result<()> {
-    use sshrust_core::serial::{SerialEvent, SerialLink};
+) -> roselet_core::Result<()> {
+    use roselet_core::serial::{SerialEvent, SerialLink};
 
     let port = connection.target.host.clone();
     let settings = connection.serial_settings();
     let mut link = tokio::task::spawn_blocking(move || SerialLink::open(&port, &settings))
         .await
-        .map_err(|e| sshrust_core::Error::Serial {
+        .map_err(|e| roselet_core::Error::Serial {
             port: connection.target.host.clone(),
             source: std::io::Error::other(e.to_string()).into(),
         })??;
@@ -551,7 +550,7 @@ async fn run_serial(
                 Some(SerialEvent::Data(mut bytes)) => {
                     // Regroupement (étape 26) : ce qui est déjà arrivé part avec.
                     let mut lost = None;
-                    while bytes.len() < sshrust_core::OUTPUT_BATCH {
+                    while bytes.len() < roselet_core::OUTPUT_BATCH {
                         match link.try_next() {
                             Some(SerialEvent::Data(more)) => bytes.extend_from_slice(&more),
                             Some(SerialEvent::Lost(why)) => {
@@ -605,12 +604,12 @@ async fn run_local(
     connection: &Connection,
     spec: &LocalSpec,
     output: &mut Sender<(TabId, SessionEvent)>,
-) -> sshrust_core::Result<()> {
-    use sshrust_core::local_shell::{LocalEvent, LocalShell};
+) -> roselet_core::Result<()> {
+    use roselet_core::local_shell::{LocalEvent, LocalShell};
 
     // Taille provisoire : l'interface envoie la vraie dès `Ready`.
     let mut shell =
-        LocalShell::spawn(spec, 80, 24).map_err(|source| sshrust_core::Error::Local {
+        LocalShell::spawn(spec, 80, 24).map_err(|source| roselet_core::Error::Local {
             program: spec.shell_name(),
             source,
         })?;
@@ -738,7 +737,7 @@ mod tests {
             host: "127.0.0.1".into(),
             port: 2222,
             user: "test".into(),
-            host_key: sshrust_core::HostKeyPolicy::Fingerprint(fingerprint.into()),
+            host_key: roselet_core::HostKeyPolicy::Fingerprint(fingerprint.into()),
         }
     }
 
@@ -747,7 +746,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "nécessite le conteneur Docker"]
     async fn open_goes_through_jumps_and_names_a_blocked_one() {
-        let fp = std::env::var("SSHRUST_TEST_FP").expect("SSHRUST_TEST_FP");
+        let fp = std::env::var("ROSELET_TEST_FP").expect("ROSELET_TEST_FP");
         let connection = |jump_fp: &str| Connection {
             host_id: 2,
             target: docker_target(&fp),
@@ -759,7 +758,7 @@ mod tests {
                 auth: HostAuth::Password,
             }],
             log: None,
-            protocol: sshrust_core::Protocol::Ssh,
+            protocol: roselet_core::Protocol::Ssh,
             serial: None,
             exec: None,
             local: None,
@@ -780,7 +779,7 @@ mod tests {
         let wrong = "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
         let error = open(&connection(wrong), &secrets()).await.err().unwrap();
         assert!(
-            matches!(&error, sshrust_core::Error::Jump { jump, .. } if jump == "bastion"),
+            matches!(&error, roselet_core::Error::Jump { jump, .. } if jump == "bastion"),
             "{error}"
         );
         assert!(!error.is_retryable());

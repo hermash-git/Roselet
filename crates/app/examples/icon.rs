@@ -1,68 +1,50 @@
-//! Génère l'icône de SSHRUST (PNG, plusieurs tailles) : carré arrondi sombre, invite `>_`
-//! sarcelle, dessinée par fonctions de distance avec anticrénelage.
+//! Génère les fichiers d'icône (PNG de plusieurs tailles, et un `.ico` pour Windows) à partir du dessin de `logo.rs`, par
+//! fonctions de distance avec anticrénelage.
 //!
-//! `cargo run -p sshrust-app --example icon` → `crates/app/assets/icons/`
+//! `cargo run -p roselet-app --example icon` → `crates/app/assets/icons/`
 
 use std::path::Path;
 
-/// Couleurs de la palette sombre (`theme.rs`) : fond, bordure, sarcelle.
-const BACKGROUND: [f32; 3] = [0x0B as f32, 0x0F as f32, 0x17 as f32];
-const SURFACE: [f32; 3] = [0x1A as f32, 0x23 as f32, 0x36 as f32];
-const PRIMARY: [f32; 3] = [0x2D as f32, 0xD4 as f32, 0xBF as f32];
+use roselet_app::logo::{GRID, Shape, layers};
 
-/// Distance signée à un carré arrondi centré en (0,5 ; 0,5).
-fn rounded_square(x: f32, y: f32, half: f32, radius: f32) -> f32 {
-    let (dx, dy) = (
-        (x - 0.5).abs() - half + radius,
-        (y - 0.5).abs() - half + radius,
-    );
-    let outside = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt();
-    outside + dx.max(dy).min(0.0) - radius
+/// Distance signée à une forme (négative à l'intérieur), en unités de la grille.
+fn distance(shape: Shape, x: f32, y: f32) -> f32 {
+    match shape {
+        Shape::Box(left, top, right, bottom, radius) => {
+            let dx = (x - (left + right) / 2.0).abs() - (right - left) / 2.0 + radius;
+            let dy = (y - (top + bottom) / 2.0).abs() - (bottom - top) / 2.0 + radius;
+            dx.max(0.0).hypot(dy.max(0.0)) + dx.max(dy).min(0.0) - radius
+        }
+        Shape::Circle(cx, cy, radius) => (x - cx).hypot(y - cy) - radius,
+        Shape::Line(x0, y0, x1, y1, width) => {
+            let (px, py, bx, by) = (x - x0, y - y0, x1 - x0, y1 - y0);
+            let t = ((px * bx + py * by) / (bx * bx + by * by)).clamp(0.0, 1.0);
+            (px - bx * t).hypot(py - by * t) - width / 2.0
+        }
+    }
 }
 
-/// Distance à un segment épais (« capsule »).
-fn capsule(x: f32, y: f32, a: (f32, f32), b: (f32, f32), width: f32) -> f32 {
-    let (px, py) = (x - a.0, y - a.1);
-    let (bx, by) = (b.0 - a.0, b.1 - a.1);
-    let t = ((px * bx + py * by) / (bx * bx + by * by)).clamp(0.0, 1.0);
-    ((px - bx * t).powi(2) + (py - by * t).powi(2)).sqrt() - width / 2.0
-}
-
-/// Couverture anticrénelée d'une forme (distance négative à l'intérieur).
-fn coverage(distance: f32, pixel: f32) -> f32 {
-    (0.5 - distance / pixel).clamp(0.0, 1.0)
-}
-
-fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
-    [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t)
-}
-
+/// Image RGBA (alpha non prémultiplié) de `size` pixels de côté.
 fn render(size: u32) -> Vec<u8> {
-    let pixel = 1.0 / size as f32;
+    let pixel = GRID / size as f32;
     let mut rgba = Vec::with_capacity((size * size * 4) as usize);
     for j in 0..size {
         for i in 0..size {
             let (x, y) = ((i as f32 + 0.5) * pixel, (j as f32 + 0.5) * pixel);
-            let shape = coverage(rounded_square(x, y, 0.46, 0.2), pixel);
-            let inner = coverage(rounded_square(x, y, 0.44, 0.18), pixel);
-            // Bordure fine (surface) puis fond, puis l'invite `>_`.
-            let mut color = mix(SURFACE, BACKGROUND, inner);
-            let stroke = 0.085;
-            let chevron = capsule(x, y, (0.27, 0.32), (0.45, 0.5), stroke).min(capsule(
-                x,
-                y,
-                (0.45, 0.5),
-                (0.27, 0.68),
-                stroke,
-            ));
-            let underscore = capsule(x, y, (0.53, 0.68), (0.73, 0.68), stroke);
-            color = mix(
-                color,
-                PRIMARY,
-                coverage(chevron.min(underscore), pixel) * inner,
-            );
-            rgba.extend(color.map(|c| c.round() as u8));
-            rgba.push((shape * 255.0).round() as u8);
+            // Peintre : chaque forme par-dessus les précédentes (couleurs prémultipliées).
+            let mut out = [0.0_f32; 4];
+            for &(shape, color) in layers(size as f32) {
+                let cover = (0.5 - distance(shape, x, y) / pixel).clamp(0.0, 1.0);
+                let ink = [color.r, color.g, color.b, 1.0];
+                for (o, i) in out.iter_mut().zip(ink) {
+                    *o = i * cover + *o * (1.0 - cover);
+                }
+            }
+            let alpha = out[3];
+            let straight = |v: f32| if alpha > 0.0 { v / alpha } else { 0.0 };
+            for v in [straight(out[0]), straight(out[1]), straight(out[2]), alpha] {
+                rgba.push((v * 255.0).round() as u8);
+            }
         }
     }
     rgba
@@ -77,12 +59,51 @@ fn write_png(path: &Path, size: u32, rgba: &[u8]) {
     writer.write_image_data(rgba).expect("données PNG");
 }
 
+/// Image `.ico` : lignes de bas en haut en BGRA, puis un masque vide (l'alpha suffit).
+fn ico_bitmap(size: u32, rgba: &[u8]) -> Vec<u8> {
+    let mask = (size.div_ceil(32) * 4 * size) as usize;
+    let mut out = Vec::new();
+    // En-tête BITMAPINFOHEADER ; hauteur doublée, car le masque suit l'image.
+    for v in [40, size, size * 2, 1 | (32 << 16), 0, 0, 0, 0, 0, 0] {
+        out.extend(u32::to_le_bytes(v));
+    }
+    for row in rgba.chunks_exact(size as usize * 4).rev() {
+        for px in row.as_chunks::<4>().0 {
+            out.extend([px[2], px[1], px[0], px[3]]);
+        }
+    }
+    out.resize(out.len() + mask, 0);
+    out
+}
+
+fn write_ico(path: &Path, sizes: &[u32]) {
+    let images: Vec<Vec<u8>> = sizes
+        .iter()
+        .map(|&size| ico_bitmap(size, &render(size)))
+        .collect();
+    let mut out = vec![0, 0, 1, 0, sizes.len() as u8, 0];
+    let mut offset = 6 + 16 * sizes.len();
+    for (&size, image) in sizes.iter().zip(&images) {
+        // 0 veut dire 256.
+        let side = u8::try_from(size).unwrap_or(0);
+        out.extend([side, side, 0, 0, 1, 0, 32, 0]);
+        out.extend((image.len() as u32).to_le_bytes());
+        out.extend((offset as u32).to_le_bytes());
+        offset += image.len();
+    }
+    out.extend(images.concat());
+    std::fs::write(path, out).expect("création du .ico");
+}
+
 fn main() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/icons");
     std::fs::create_dir_all(&dir).expect("dossier des icônes");
-    for size in [32, 64, 128, 256, 512] {
+    for size in [16, 32, 64, 128, 256, 512] {
         let path = dir.join(format!("{size}x{size}.png"));
         write_png(&path, size, &render(size));
         println!("{}", path.display());
     }
+    let path = dir.join("roselet.ico");
+    write_ico(&path, &[16, 20, 24, 32, 40, 48, 64, 128, 256]);
+    println!("{}", path.display());
 }

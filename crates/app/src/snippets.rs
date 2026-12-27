@@ -9,7 +9,7 @@ use iced::widget::{
     Space, button, column, container, mouse_area, opaque, row, scrollable, stack, text, text_editor,
 };
 use iced::{Alignment, Background, Border, Color, Element, Length, Task};
-use sshrust_core::Snippet;
+use roselet_core::Snippet;
 
 use crate::app::{App, Message};
 use crate::session::TabId;
@@ -522,7 +522,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use sshrust_core::HostStore;
+    use roselet_core::HostStore;
     use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
     use super::*;
@@ -532,7 +532,7 @@ mod tests {
     fn store() -> HostStore {
         static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let dir = std::env::temp_dir().join(format!(
-            "sshrust-snippets-{}-{}",
+            "roselet-snippets-{}-{}",
             std::process::id(),
             N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));

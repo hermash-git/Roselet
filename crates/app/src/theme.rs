@@ -1,11 +1,11 @@
-//! Jetons de design de SSHRUST.
+//! Jetons de design de Roselet.
 //!
 //! Toutes les couleurs, tailles, rayons et espacements de l'interface viennent d'ici.
 //! Ils sont regroupés dans une structure (et non en constantes éparpillées) pour pouvoir
 //! échanger la palette entière au passage au thème clair. Aucune couleur en dur ailleurs.
 
 use iced::Color;
-use sshrust_terminal::{Palette, Rgb};
+use roselet_terminal::{Palette, Rgb};
 
 /// Couleur depuis une valeur hexadécimale `0xRRGGBB`.
 const fn hex(rgb: u32) -> Color {
@@ -58,6 +58,26 @@ pub struct Colors {
     pub veil_sidebar: Color,
     pub veil_text: Color,
 }
+
+/// Couleurs du logo : les mêmes dans les deux thèmes (il porte son propre fond).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LogoColors {
+    pub tile: Color,
+    pub edge: Color,
+    pub dark: Color,
+    pub fur: Color,
+    pub belly: Color,
+}
+
+/// Pelage brun-roux du roselet, assez foncé pour rester distinct du fond et du ventre sans
+/// l'aide de la teinte (contrastes vérifiés dans `logo.rs`).
+pub const LOGO: LogoColors = LogoColors {
+    tile: hex(0xFBEBD6),
+    edge: hex(0xE3C3A2),
+    dark: hex(0x1B120D),
+    fur: hex(0xC05F2B),
+    belly: hex(0xFFFFFF),
+};
 
 /// Palette du terminal : premier plan, fond et les 16 couleurs ANSI.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -221,7 +241,7 @@ impl Theme {
     pub fn iced_theme(&self) -> iced::Theme {
         let c = &self.colors;
         iced::Theme::custom(
-            "SSHRUST",
+            "Roselet",
             iced::theme::Palette {
                 background: c.background,
                 text: c.text,

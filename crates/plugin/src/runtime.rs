@@ -1,7 +1,7 @@
 //! Exécution d'un plugin dans `wasmi` : module sans import, limites de mémoire et de calcul,
 //! un événement JSON en entrée, une réponse JSON vérifiée en sortie.
 
-use sshrust_plugin_api::{API_NUMBER, Event, Response};
+use roselet_plugin_api::{API_NUMBER, Event, Response};
 use wasmi::{
     Config, Engine, Instance, Linker, Memory, Module, Store, StoreLimits, StoreLimitsBuilder,
     TrapCode, TypedFunc,
@@ -38,7 +38,7 @@ pub enum LoadError {
     Imports(String),
     #[error("missing or wrong export: {0}")]
     Export(&'static str),
-    #[error("the module speaks plugin API {found}, this SSHRUST speaks {supported}")]
+    #[error("the module speaks plugin API {found}, this Roselet speaks {supported}")]
     Api { found: i32, supported: i32 },
     #[error("the module could not start: {0}")]
     Start(String),
@@ -71,6 +71,40 @@ pub struct Plugin {
     handle: TypedFunc<(i32, i32), i64>,
     fuel: u64,
     stopped: bool,
+}
+
+/// Noms des trois fonctions du protocole.
+struct Exports {
+    api: &'static str,
+    alloc: &'static str,
+    handle: &'static str,
+}
+
+const EXPORTS: Exports = Exports {
+    api: "roselet_api",
+    alloc: "roselet_alloc",
+    handle: "roselet_handle",
+};
+
+/// Noms d'avant le passage de SSHRUST à Roselet : toujours acceptés, car les plugins déjà
+/// publiés les utilisent.
+const OLD_EXPORTS: Exports = Exports {
+    api: "sshrust_api",
+    alloc: "sshrust_alloc",
+    handle: "sshrust_handle",
+};
+
+impl Exports {
+    /// Les nouveaux noms, sauf si le module n'a que l'ancien export de version. Une seule
+    /// famille sert ensuite : les deux ne se mélangent pas.
+    fn of(instance: &Instance, store: &Store<State>) -> &'static Self {
+        let has = |name| instance.get_export(store, name).is_some();
+        if !has(EXPORTS.api) && has(OLD_EXPORTS.api) {
+            &OLD_EXPORTS
+        } else {
+            &EXPORTS
+        }
+    }
 }
 
 fn engine() -> Engine {
@@ -124,15 +158,16 @@ impl Plugin {
         let memory = instance
             .get_memory(&store, "memory")
             .ok_or(LoadError::Export("memory"))?;
+        let names = Exports::of(&instance, &store);
         let api: TypedFunc<(), i32> = instance
-            .get_typed_func(&store, "sshrust_api")
-            .map_err(|_| LoadError::Export("sshrust_api: () -> i32"))?;
+            .get_typed_func(&store, names.api)
+            .map_err(|_| LoadError::Export("roselet_api: () -> i32"))?;
         let alloc = instance
-            .get_typed_func(&store, "sshrust_alloc")
-            .map_err(|_| LoadError::Export("sshrust_alloc: (i32) -> i32"))?;
+            .get_typed_func(&store, names.alloc)
+            .map_err(|_| LoadError::Export("roselet_alloc: (i32) -> i32"))?;
         let handle = instance
-            .get_typed_func(&store, "sshrust_handle")
-            .map_err(|_| LoadError::Export("sshrust_handle: (i32, i32) -> i64"))?;
+            .get_typed_func(&store, names.handle)
+            .map_err(|_| LoadError::Export("roselet_handle: (i32, i32) -> i64"))?;
         let found = api
             .call(&mut store, ())
             .map_err(|e| LoadError::Start(e.to_string()))?;
@@ -180,7 +215,7 @@ impl Plugin {
         let ptr = self.alloc.call(&mut self.store, len).map_err(trap)?;
         self.memory
             .write(&mut self.store, offset(ptr)?, &input)
-            .map_err(|_| RunError::Crashed("sshrust_alloc returned a bad address".into()))?;
+            .map_err(|_| RunError::Crashed("the plugin allocator returned a bad address".into()))?;
         let packed = self
             .handle
             .call(&mut self.store, (ptr, len))
@@ -204,7 +239,7 @@ impl Plugin {
 
 fn offset(ptr: i32) -> Result<usize, RunError> {
     usize::try_from(ptr)
-        .map_err(|_| RunError::Crashed("sshrust_alloc returned a bad address".into()))
+        .map_err(|_| RunError::Crashed("the plugin allocator returned a bad address".into()))
 }
 
 fn trap(error: wasmi::Error) -> RunError {

@@ -5,17 +5,17 @@
 //! serveur (NAWS) et suit un redimensionnement, vim s'affiche à la bonne taille, le journal
 //! est écrit sans séquence ANSI ni mot de passe, et `exit` termine la session normalement.
 //!
-//! `cargo test -p sshrust-app --test telnet_local -- --ignored --nocapture`
+//! `cargo test -p roselet-app --test telnet_local -- --ignored --nocapture`
 
 use std::time::{Duration, Instant};
 
 use iced::futures::{Stream, StreamExt};
-use sshrust_app::logon::{Event, LogonRun};
-use sshrust_app::session::{self, Command, Connection, SecretSlot, SessionEvent, TabId};
-use sshrust_app::session_log::LogSpec;
-use sshrust_app::theme::Theme;
-use sshrust_core::{CloseReason, HostAuth, HostKeyPolicy, LogonAction, Protocol, Target};
-use sshrust_terminal::{Engine, Screen};
+use roselet_app::logon::{Event, LogonRun};
+use roselet_app::session::{self, Command, Connection, SecretSlot, SessionEvent, TabId};
+use roselet_app::session_log::LogSpec;
+use roselet_app::theme::Theme;
+use roselet_core::{CloseReason, HostAuth, HostKeyPolicy, LogonAction, Protocol, Target};
+use roselet_terminal::{Engine, Screen};
 use tokio::sync::mpsc::UnboundedSender;
 
 const PASSWORD: &str = "sshrust-test";
@@ -108,7 +108,7 @@ fn has_line(s: &Screen, line: &str) -> bool {
 #[tokio::test]
 #[ignore = "nécessite le serveur Telnet de test (docker/README.md)"]
 async fn a_telnet_session_logs_in_resizes_runs_vim_and_ends() {
-    let dir = std::env::temp_dir().join(format!("sshrust-telnet-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("roselet-telnet-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let log_path = dir.join("telnet.log");
     let connection = Connection {

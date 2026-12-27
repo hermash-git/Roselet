@@ -1,6 +1,6 @@
 [package]
-name = "sshrust-plugin-api"
-description = "Protocole des plugins SSHRUST (0.1, instable)"
+name = "roselet-plugin-api"
+description = "Protocole des plugins Roselet (0.1, instable)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

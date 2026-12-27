@@ -2,20 +2,20 @@
 //! le rebond se reconnecte à LUI-MÊME (`127.0.0.1:2222` vu du serveur), ce qui prouve le
 //! transport par canal `direct-tcpip` et la vérification de la clé à chaque saut.
 //!
-//! `SSHRUST_TEST_FP=SHA256:… cargo test -p sshrust-core --test jump_docker -- --ignored`
+//! `ROSELET_TEST_FP=SHA256:… cargo test -p roselet-core --test jump_docker -- --ignored`
 
 use std::time::Duration;
 
-use sshrust_core::{
+use roselet_core::{
     Auth, ConnectOptions, Error, HostKeyPolicy, Session, ShellEvent, Target, Zeroizing,
 };
 use tokio::time::timeout;
 
 fn fingerprint() -> String {
-    std::env::var("SSHRUST_TEST_FP")
+    std::env::var("ROSELET_TEST_FP")
         .ok()
         .filter(|fp| !fp.is_empty())
-        .expect("SSHRUST_TEST_FP absente ou vide (voir docker/README.md)")
+        .expect("ROSELET_TEST_FP absente ou vide (voir docker/README.md)")
 }
 
 fn target_with(port: u16, fingerprint: String) -> Target {
@@ -152,7 +152,7 @@ async fn unreachable_server_behind_the_jump_is_a_clear_error() {
         }) => {
             assert_eq!(jump, "127.0.0.1:2222");
             assert_eq!(target, "127.0.0.1:1");
-            assert_eq!(reason, sshrust_core::Refusal::Unreachable, "{reason}");
+            assert_eq!(reason, roselet_core::Refusal::Unreachable, "{reason}");
         }
         Err(other) => panic!("erreur inattendue : {other}"),
         Ok(_) => panic!("connexion inattendue"),

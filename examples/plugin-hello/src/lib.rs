@@ -1,14 +1,14 @@
-//! Plugin d'exemple de SSHRUST (API 0.1) : un compteur gardé entre deux lancements
+//! Plugin d'exemple de Roselet (API 0.1) : un compteur gardé entre deux lancements
 //! (permission `storage`), la liste des hôtes (permission `hosts.read`) et une note.
 //!
 //! Il traduit lui-même sa page avec la langue reçue au démarrage.
 
-use sshrust_plugin_sdk::Plugin;
-use sshrust_plugin_sdk::api::{
+use roselet_plugin_sdk::Plugin;
+use roselet_plugin_sdk::api::{
     ButtonStyle, Event, HostInfo, Permission, Request, Response, TableRow, TextStyle, Tone,
     UiEvent, View,
 };
-use sshrust_plugin_sdk::view::{button, card, column, muted, row, table, text, title};
+use roselet_plugin_sdk::view::{button, card, column, muted, row, table, text, title};
 
 /// Lignes du journal gardées.
 const MAX_LOG: usize = 8;
@@ -118,8 +118,8 @@ impl Hello {
                 },
             ]),
             muted(self.tr(
-                "Cette page est décrite par le plugin et dessinée par SSHRUST.",
-                "This page is described by the plugin and drawn by SSHRUST.",
+                "Cette page est décrite par le plugin et dessinée par Roselet.",
+                "This page is described by the plugin and drawn by Roselet.",
             )),
             card(counter),
             card(hosts),
@@ -169,13 +169,13 @@ impl Plugin for Hello {
                     self.count = 0;
                     requests.extend(self.save("count", "0".into()));
                 }
-                // Demandée même sans la permission : SSHRUST la refuse et le dit.
+                // Demandée même sans la permission : Roselet la refuse et le dit.
                 "hosts" => requests.push(Request::Hosts),
                 _ => {}
             },
             Event::Ui(UiEvent::Input { id, value }) if id == "note" => {
                 self.draft = value;
-                // Rien à redessiner : SSHRUST garde le texte tapé.
+                // Rien à redessiner : Roselet garde le texte tapé.
                 return Response::default();
             }
             Event::Ui(UiEvent::Submit { id }) if id == "note" => {
@@ -224,7 +224,7 @@ impl Plugin for Hello {
     }
 }
 
-sshrust_plugin_sdk::plugin!(Hello);
+roselet_plugin_sdk::plugin!(Hello);
 
 #[cfg(test)]
 mod tests {
