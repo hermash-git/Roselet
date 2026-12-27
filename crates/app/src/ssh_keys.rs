@@ -501,7 +501,7 @@ pub(crate) mod tests {
         let mut app = chain_app();
         let file = app.paths.as_ref().unwrap().vault_file.clone();
         let vault = Vault::create(file, SecretString::from(MASTER)).unwrap();
-        app.vault = VaultState::Unlocked(vault);
+        app.vault = VaultState::Unlocked(Box::new(vault));
         app.lock_screen = None;
         app
     }

@@ -68,7 +68,7 @@ pub enum VaultState {
     /// Coffre présent, secrets non déchiffrés.
     Locked,
     /// Secrets déchiffrés en mémoire (effacés quand la valeur est détruite).
-    Unlocked(Vault),
+    Unlocked(Box<Vault>),
 }
 
 impl VaultState {
@@ -465,7 +465,7 @@ impl App {
             }
             VaultMessage::Unlocked(Ok(handoff)) => {
                 if let Some(vault) = handoff.take() {
-                    self.vault = VaultState::Unlocked(vault);
+                    self.vault = VaultState::Unlocked(Box::new(vault));
                     self.lock_screen = None;
                     // L'activité n'est pas suivie sous l'écran de verrouillage : on repart de
                     // maintenant, sinon le coffre se reverrouillerait aussitôt.
@@ -524,7 +524,7 @@ impl App {
             }
             VaultMessage::Created(Ok(handoff)) => {
                 if let Some(vault) = handoff.take() {
-                    self.vault = VaultState::Unlocked(vault);
+                    self.vault = VaultState::Unlocked(Box::new(vault));
                     self.create_vault = None;
                     self.notice = Some((t!("vault-created"), false));
                 }

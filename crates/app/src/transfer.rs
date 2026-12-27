@@ -1008,7 +1008,7 @@ mod tests {
         }
         let settings = root.join("settings.toml");
         let mut app = App::with(Some(paths), Settings::default(), Some(settings));
-        app.vault = VaultState::Unlocked(vault);
+        app.vault = VaultState::Unlocked(Box::new(vault));
         app.lock_screen = None;
         let _ = app.update(Message::OpenSettingsAt(
             crate::settings_view::Section::Transfer,

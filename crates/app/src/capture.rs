@@ -419,7 +419,7 @@ impl App {
                     for id in [1, 3] {
                         let _ = vault.set(id, roselet_core::Zeroizing::new("fictif".into()));
                     }
-                    self.vault = crate::locking::VaultState::Unlocked(vault);
+                    self.vault = crate::locking::VaultState::Unlocked(Box::new(vault));
                 }
                 self.set_theme(ThemeChoice::Dark);
                 let _ = self.show_page(crate::app::Page::Keychain);
