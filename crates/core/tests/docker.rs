@@ -231,6 +231,50 @@ async fn detects_encrypted_test_key() {
     assert!(key_needs_passphrase(&path.with_file_name("absente")).is_err());
 }
 
+/// Une clé RSA est signée en SHA-2 : OpenSSH refuse SHA-1 depuis la version 8.8. La clé, faite
+/// pour ce test, est autorisée le temps du test.
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "nécessite le conteneur Docker et ssh-keygen"]
+async fn rsa_keys_are_accepted_by_a_recent_server() {
+    let dir = temp_dir("rsa");
+    let path = dir.join("id_rsa");
+    let _ = std::fs::remove_file(&path);
+    let status = std::process::Command::new("ssh-keygen")
+        .args([
+            "-q",
+            "-t",
+            "rsa",
+            "-b",
+            "2048",
+            "-N",
+            "",
+            "-C",
+            "roselet-rsa-test",
+            "-f",
+        ])
+        .arg(&path)
+        .status()
+        .expect("ssh-keygen doit être installé");
+    assert!(status.success());
+    let public = std::fs::read_to_string(path.with_extension("pub")).unwrap();
+    let login = password(PASSWORD);
+    let add = format!(
+        "echo '{}' >> ~/.ssh/authorized_keys; exit 0\n",
+        public.trim()
+    );
+    // Terminal large : la ligne tapée ne doit pas être coupée.
+    run_shell(&login, (1000, 24), None, &add).await;
+    let file = Auth::Key {
+        path,
+        passphrase: None,
+    };
+    let from_file = Session::connect(&target(), &file).await.map(drop);
+    let remove = "sed -i '/roselet-rsa-test/d' ~/.ssh/authorized_keys; exit 0\n";
+    run_shell(&login, (80, 24), None, remove).await;
+    from_file.expect("clé RSA lue du fichier");
+}
+
 /// Dossier temporaire unique pour les fichiers known_hosts de test.
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("roselet-kh-{}-{name}", std::process::id()));
