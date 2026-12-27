@@ -26,6 +26,11 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 - Les plugins exportent `roselet_api`, `roselet_alloc` et `roselet_handle` ; les anciens noms `sshrust_*` restent acceptés, donc les plugins déjà publiés continuent de marcher. Un plugin construit avec le nouveau SDK ne se charge pas dans la 0.4.2 ni avant.
 - Le plugin Docker vit désormais seulement dans [son propre dépôt](https://github.com/hermash-git/sshrust-docker) ; la copie dans `plugins/docker` est retirée.
 
+### Corrigé
+
+- **Clés RSA** : elles étaient signées en SHA-1, que les serveurs OpenSSH refusent depuis la version 8.8 ; elles le sont maintenant en SHA-2 quand le serveur le permet. Les clés Ed25519 et ECDSA, et l’agent SSH, n’étaient pas concernés.
+- Sous Linux sans portail de bureau, « Parcourir… » pour un fichier de clé ne faisait rien si `~/.ssh` n’existait pas (de même pour le dossier des journaux) : le dialogue s’ouvre maintenant dans le dossier existant le plus proche.
+
 ## [0.4.2] — 2026-12-26
 
 ### Sécurité
