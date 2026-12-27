@@ -168,7 +168,7 @@ impl App {
                     async move {
                         let mut dialog = rfd::AsyncFileDialog::new().set_title(title);
                         if let Some(dir) = home {
-                            dialog = dialog.set_directory(dir);
+                            dialog = dialog.set_directory(crate::storage::existing_dir(dir));
                         }
                         dialog.pick_file().await.map(|f| f.path().to_owned())
                     },

@@ -76,6 +76,13 @@ pub fn relative_time(now: u64, then: u64) -> String {
     }
 }
 
+/// Dossier de départ d'un dialogue : `path`, ou son parent le plus proche qui
+/// existe. Sous Linux, `zenity` ne se lance pas du tout dans un dossier absent.
+pub fn existing_dir(path: PathBuf) -> PathBuf {
+    let found = path.ancestors().find(|p| p.is_dir()).map(PathBuf::from);
+    found.unwrap_or(path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -87,5 +94,12 @@ mod tests {
         assert_eq!(relative_time(20_000, 9_000), "il y a 3 h");
         assert_eq!(relative_time(200_000, 0), "il y a 2 j");
         assert_eq!(relative_time(0, 50), "à l'instant", "horloge qui recule");
+    }
+
+    #[test]
+    fn a_dialog_starts_in_the_nearest_existing_folder() {
+        let base = std::env::temp_dir();
+        assert_eq!(existing_dir(base.clone()), base);
+        assert_eq!(existing_dir(base.join("roselet-absent/.ssh")), base);
     }
 }

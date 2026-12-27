@@ -247,7 +247,7 @@ impl App {
                     async move {
                         rfd::AsyncFileDialog::new()
                             .set_title(title)
-                            .set_directory(start)
+                            .set_directory(crate::storage::existing_dir(start))
                             .pick_folder()
                             .await
                             .map(|dir| dir.path().to_owned())

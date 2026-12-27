@@ -618,7 +618,7 @@ impl HostForm {
                     async move {
                         rfd::AsyncFileDialog::new()
                             .set_title(title)
-                            .set_directory(start)
+                            .set_directory(crate::storage::existing_dir(start))
                             .pick_file()
                             .await
                             .map(|file| file.path().to_owned())
