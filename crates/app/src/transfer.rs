@@ -27,60 +27,60 @@ use crate::{errors, t, ui};
 /// Extension des fichiers d'export.
 pub const EXTENSION: &str = "roselet";
 /// Version du contenu ; un fichier plus récent est refusé au lieu d'être lu à moitié.
-const FORMAT: u32 = 1;
+pub(crate) const FORMAT: u32 = 1;
 /// Taille maximale d'un fichier à importer.
 const MAX_FILE: u64 = 16 * 1024 * 1024;
 
 /// Contenu du fichier, en clair (en mémoire seulement). Pas de `Debug` : il porte des secrets.
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Bundle {
-    format: u32,
+    pub(crate) format: u32,
     /// Version de Roselet qui a fait l'export (pour information).
     #[serde(default)]
-    app: String,
+    pub(crate) app: String,
     /// Date de l'export (secondes Unix).
     #[serde(default)]
-    exported_at: u64,
+    pub(crate) exported_at: u64,
     #[serde(default)]
-    settings: Settings,
+    pub(crate) settings: Settings,
     #[serde(default)]
-    list: HostData,
+    pub(crate) list: HostData,
     #[serde(default, rename = "server_key", skip_serializing_if = "Vec::is_empty")]
-    server_keys: Vec<ServerKey>,
+    pub(crate) server_keys: Vec<ServerKey>,
     #[serde(default, rename = "host_secret", skip_serializing_if = "Vec::is_empty")]
-    host_secrets: Vec<SecretEntry>,
+    pub(crate) host_secrets: Vec<SecretEntry>,
     #[serde(
         default,
         rename = "action_secret",
         skip_serializing_if = "Vec::is_empty"
     )]
-    action_secrets: Vec<SecretEntry>,
+    pub(crate) action_secrets: Vec<SecretEntry>,
     #[serde(default, rename = "ssh_key", skip_serializing_if = "Vec::is_empty")]
-    ssh_keys: Vec<KeyEntry>,
+    pub(crate) ssh_keys: Vec<KeyEntry>,
 }
 
 /// Clé SSH du trousseau. La clé publique est recalculée à l'arrivée : celle d'un fichier
 /// piégé pourrait être une autre, que l'utilisateur recopierait sur ses serveurs.
-#[derive(Serialize, Deserialize)]
-struct KeyEntry {
-    id: u64,
-    name: String,
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct KeyEntry {
+    pub(crate) id: u64,
+    pub(crate) name: String,
     #[serde(with = "secret_text")]
-    private: Zeroizing<String>,
+    pub(crate) private: Zeroizing<String>,
 }
 
-#[derive(Serialize, Deserialize)]
-struct ServerKey {
-    address: String,
-    port: u16,
-    key: String,
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct ServerKey {
+    pub(crate) address: String,
+    pub(crate) port: u16,
+    pub(crate) key: String,
 }
 
-#[derive(Serialize, Deserialize)]
-struct SecretEntry {
-    id: u64,
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct SecretEntry {
+    pub(crate) id: u64,
     #[serde(with = "secret_text")]
-    secret: Zeroizing<String>,
+    pub(crate) secret: Zeroizing<String>,
 }
 
 mod secret_text {
@@ -105,7 +105,7 @@ enum BundleProblem {
 }
 
 impl Bundle {
-    fn to_text(&self) -> Result<Zeroizing<String>, String> {
+    pub(crate) fn to_text(&self) -> Result<Zeroizing<String>, String> {
         toml::to_string(self)
             .map(Zeroizing::new)
             .map_err(|e| e.to_string())
@@ -146,7 +146,7 @@ impl Bundle {
             .count()
     }
 
-    fn auths(&self) -> impl Iterator<Item = &HostAuth> {
+    pub(crate) fn auths(&self) -> impl Iterator<Item = &HostAuth> {
         let folders = self.list.folders.iter().filter_map(|f| f.auth.as_ref());
         self.list.hosts.iter().map(|h| &h.auth).chain(folders)
     }

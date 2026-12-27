@@ -24,9 +24,10 @@ pub const MIN_MASTER_LEN: usize = 10;
 
 /// Version du contenu (déchiffré) du coffre.
 const FORMAT_VERSION: u32 = 1;
-/// Version écrite dès qu'une clé SSH est rangée (étape 39) : une version de Roselet qui ne
-/// connaît pas les clés refuse alors le coffre, au lieu de les effacer en réenregistrant.
-const FORMAT_WITH_KEYS: u32 = 2;
+/// Version écrite dès qu'il y a une clé SSH (étape 39) ou une valeur mise de côté (étape 40) :
+/// une version de Roselet qui ne les connaît pas refuse alors le coffre, au lieu de les effacer
+/// en réenregistrant.
+const FORMAT_EXTENDED: u32 = 2;
 
 #[derive(Debug, thiserror::Error)]
 pub enum VaultError {
@@ -74,6 +75,8 @@ struct Contents {
     action_secrets: Vec<ActionEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     ssh_keys: Vec<KeyEntry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    set_aside: Vec<AsideEntry>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -94,6 +97,39 @@ struct KeyEntry {
     name: String,
     public: String,
     private: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct AsideEntry {
+    kind: String,
+    item: String,
+    name: String,
+    at: u64,
+    value: String,
+}
+
+/// Valeur d'ici écartée par une synchronisation (le serveur avait changé la même), gardée pour
+/// être reprise. Le coffre ne l'interprète pas.
+#[derive(Clone)]
+pub struct Aside {
+    /// Sorte de valeur, choisie par l'app.
+    pub kind: String,
+    /// Identifiant ou chemin de l'élément.
+    pub item: String,
+    /// Nom affichable de l'élément.
+    pub name: String,
+    /// Date (secondes Unix).
+    pub at: u64,
+    pub value: Zeroizing<String>,
+}
+
+impl fmt::Debug for Aside {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Aside")
+            .field("kind", &self.kind)
+            .field("item", &self.item)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Clé SSH rangée dans le coffre. Le coffre ne l'interprète pas : il garde des textes.
@@ -134,6 +170,7 @@ pub struct Vault {
     /// Secrets des actions à la connexion, par identifiant d'action.
     action_secrets: HashMap<u64, Zeroizing<String>>,
     ssh_keys: HashMap<u64, SshKey>,
+    set_aside: Vec<Aside>,
     /// `None` : coût `scrypt` choisi par age (~1 s). `Some` : tests uniquement.
     work_factor: Option<u8>,
 }
@@ -145,6 +182,7 @@ impl fmt::Debug for Vault {
             .field("secrets", &self.secrets.len())
             .field("action_secrets", &self.action_secrets.len())
             .field("ssh_keys", &self.ssh_keys.len())
+            .field("set_aside", &self.set_aside.len())
             .finish_non_exhaustive()
     }
 }
@@ -169,6 +207,7 @@ impl Vault {
             secrets: HashMap::new(),
             action_secrets: HashMap::new(),
             ssh_keys: HashMap::new(),
+            set_aside: Vec::new(),
             work_factor,
         };
         vault.save_job()?.write()?;
@@ -195,7 +234,7 @@ impl Vault {
             .map_err(|_| VaultError::Corrupted("content is not UTF-8".into()))?;
         let contents: Contents =
             toml::from_str(text).map_err(|e| VaultError::Corrupted(e.to_string()))?;
-        if !(FORMAT_VERSION..=FORMAT_WITH_KEYS).contains(&contents.version) {
+        if !(FORMAT_VERSION..=FORMAT_EXTENDED).contains(&contents.version) {
             return Err(VaultError::UnsupportedVersion(contents.version));
         }
         let secrets = contents
@@ -221,12 +260,24 @@ impl Vault {
                 (entry.id, key)
             })
             .collect();
+        let set_aside = contents
+            .set_aside
+            .into_iter()
+            .map(|entry| Aside {
+                kind: entry.kind,
+                item: entry.item,
+                name: entry.name,
+                at: entry.at,
+                value: Zeroizing::new(entry.value),
+            })
+            .collect();
         Ok(Self {
             path,
             master,
             secrets,
             action_secrets,
             ssh_keys,
+            set_aside,
             work_factor: None,
         })
     }
@@ -235,7 +286,26 @@ impl Vault {
         &self.path
     }
 
-    /// Nombre de secrets (hôtes, actions et clés SSH).
+    /// Valeurs mises de côté, de la plus ancienne à la plus récente.
+    pub fn set_aside(&self) -> &[Aside] {
+        &self.set_aside
+    }
+
+    /// Met des valeurs de côté ; renvoie l'écriture à exécuter (lente).
+    pub fn put_aside(&mut self, values: impl IntoIterator<Item = Aside>) -> Result<SaveJob> {
+        self.set_aside.extend(values);
+        self.save_job()
+    }
+
+    /// Oublie une valeur mise de côté ; renvoie l'écriture à exécuter (lente).
+    pub fn drop_aside(&mut self, index: usize) -> Result<SaveJob> {
+        if index < self.set_aside.len() {
+            self.set_aside.remove(index);
+        }
+        self.save_job()
+    }
+
+    /// Nombre de secrets (hôtes, actions et clés SSH), sans les valeurs mises de côté.
     pub fn len(&self) -> usize {
         self.secrets.len() + self.action_secrets.len() + self.ssh_keys.len()
     }
@@ -321,6 +391,7 @@ impl Vault {
             secrets: moved(&self.secrets, hosts),
             action_secrets: moved(&self.action_secrets, actions),
             ssh_keys: self.ssh_keys.clone(),
+            set_aside: self.set_aside.clone(),
             work_factor: self.work_factor,
         }
     }
@@ -398,15 +469,27 @@ impl Vault {
                 private: key.private.as_str().to_owned(),
             })
             .collect();
+        let aside_entries: Vec<AsideEntry> = self
+            .set_aside
+            .iter()
+            .map(|aside| AsideEntry {
+                kind: aside.kind.clone(),
+                item: aside.item.clone(),
+                name: aside.name.clone(),
+                at: aside.at,
+                value: aside.value.as_str().to_owned(),
+            })
+            .collect();
         let contents = Contents {
-            version: if key_entries.is_empty() {
+            version: if key_entries.is_empty() && aside_entries.is_empty() {
                 FORMAT_VERSION
             } else {
-                FORMAT_WITH_KEYS
+                FORMAT_EXTENDED
             },
             secrets: entries,
             action_secrets: action_entries,
             ssh_keys: key_entries,
+            set_aside: aside_entries,
         };
         let plaintext = toml::to_string(&contents).map(Zeroizing::new);
         // Copies temporaires des secrets : effacées avant de rendre la main.
@@ -418,6 +501,9 @@ impl Vault {
         }
         for mut entry in contents.ssh_keys {
             zeroize::Zeroize::zeroize(&mut entry.private);
+        }
+        for mut entry in contents.set_aside {
+            zeroize::Zeroize::zeroize(&mut entry.value);
         }
         Ok(SaveJob {
             path: self.path.clone(),
@@ -649,6 +735,7 @@ mod tests {
             }],
             action_secrets: Vec::new(),
             ssh_keys: Vec::new(),
+            set_aside: Vec::new(),
         };
         let text = toml::to_string(&old).unwrap();
         assert!(!text.contains("action"), "ancien format : {text}");
@@ -658,6 +745,7 @@ mod tests {
             secrets: HashMap::new(),
             action_secrets: HashMap::new(),
             ssh_keys: HashMap::new(),
+            set_aside: Vec::new(),
             work_factor: Some(TEST_WORK_FACTOR),
         };
         let mut job = vault.save_job().unwrap();
@@ -688,7 +776,7 @@ mod tests {
         };
         assert!(!format!("{key:?}").contains("ligne"));
         let job = vault.set_ssh_key(9, key).unwrap();
-        assert_eq!(version(&job), FORMAT_WITH_KEYS);
+        assert_eq!(version(&job), FORMAT_EXTENDED);
         job.write().unwrap();
 
         let mut reopened = Vault::unlock(&path, master(MASTER)).unwrap();
@@ -704,6 +792,37 @@ mod tests {
         let reopened = Vault::unlock(&path, master(MASTER)).unwrap();
         assert!(reopened.ssh_key(9).is_none());
         assert_eq!(reopened.len(), 1);
+    }
+
+    #[test]
+    fn values_set_aside_are_encrypted_and_kept_until_dropped() {
+        let path = temp_path();
+        let mut vault = create(&path);
+        let aside = |value: &str| Aside {
+            kind: "host-secret".into(),
+            item: "7".into(),
+            name: "web".into(),
+            at: 5,
+            value: secret(value),
+        };
+        let job = vault
+            .put_aside([aside("écartée-1"), aside("écartée-2")])
+            .unwrap();
+        // Une ancienne version refuse le coffre au lieu de perdre ces valeurs.
+        assert!(job.plaintext.starts_with("version = 2\n"));
+        job.write().unwrap();
+        assert!(!String::from_utf8_lossy(&std::fs::read(&path).unwrap()).contains("écartée"));
+
+        let mut reopened = Vault::unlock(&path, master(MASTER)).unwrap();
+        assert!(reopened.is_empty(), "pas un secret utilisable");
+        assert!(!format!("{:?}{reopened:?}", reopened.set_aside()).contains("écartée"));
+        let renumbered = reopened.renumbered(&HashMap::new(), &HashMap::new(), false);
+        assert_eq!(renumbered.set_aside().len(), 2);
+        reopened.drop_aside(0).unwrap().write().unwrap();
+        let mut reopened = Vault::unlock(&path, master(MASTER)).unwrap();
+        assert_eq!(reopened.set_aside()[0].value.as_str(), "écartée-2");
+        let job = reopened.drop_aside(0).unwrap();
+        assert!(job.plaintext.starts_with("version = 1\n"));
     }
 
     #[test]

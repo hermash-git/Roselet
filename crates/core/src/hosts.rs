@@ -13,7 +13,8 @@ mod transfer;
 
 pub use renumber::NewIds;
 pub use sync::{
-    Item, Lost, LostFields, NotUnique, Synced, Touched, merge_fields, merge_lists, merge_values,
+    Item, Lost, LostFields, NotUnique, Synced, Touched, lost_values, merge_fields, merge_lists,
+    merge_values,
 };
 pub use transfer::{Conflict, Counts, HostData, MergeReport, Merged};
 

@@ -59,8 +59,6 @@ pub struct Lost {
 pub struct Synced {
     pub data: HostData,
     pub lost: Vec<Lost>,
-    /// Gardés alors qu'un côté les avait supprimés : leurs secrets doivent rester aussi.
-    pub kept: HashSet<Item>,
     /// Chaîne de rebonds cassée par la rencontre des deux listes, que reprendre les rebonds du
     /// serveur n'a pas réparée : la connexion est refusée avec un message, jamais directe.
     pub jump_error: bool,
@@ -119,13 +117,13 @@ pub fn merge_fields(
 }
 
 /// Fusionne des valeurs d'un seul bloc (secrets). `keep` : valeur à garder même si un côté l'a
-/// supprimée. Renvoie aussi mes changements écartés.
+/// supprimée. Mes changements écartés : voir [`lost_values`].
 pub fn merge_values<K: Ord + Clone, V: PartialEq + Clone>(
     base: &BTreeMap<K, V>,
     mine: &BTreeMap<K, V>,
     theirs: &BTreeMap<K, V>,
     keep: impl Fn(&K) -> bool,
-) -> (BTreeMap<K, V>, BTreeMap<K, V>) {
+) -> BTreeMap<K, V> {
     let mut merged = BTreeMap::new();
     for key in mine.keys().chain(theirs.keys()) {
         let (b, m, t) = (base.get(key), mine.get(key), theirs.get(key));
@@ -141,12 +139,20 @@ pub fn merge_values<K: Ord + Clone, V: PartialEq + Clone>(
             merged.insert(key.clone(), value.clone());
         }
     }
-    let lost = mine
-        .iter()
+    merged
+}
+
+/// Valeurs que j'avais changées depuis `base` et qui ne sont pas dans `merged` : à mettre de
+/// côté. À appeler sur le résultat définitif, une fois retirées les valeurs sans propriétaire.
+pub fn lost_values<K: Ord + Clone, V: PartialEq + Clone>(
+    base: &BTreeMap<K, V>,
+    mine: &BTreeMap<K, V>,
+    merged: &BTreeMap<K, V>,
+) -> BTreeMap<K, V> {
+    mine.iter()
         .filter(|(key, value)| base.get(key) != Some(value) && merged.get(key) != Some(value))
         .map(|(key, value)| (key.clone(), value.clone()))
-        .collect();
-    (merged, lost)
+        .collect()
 }
 
 trait Element: Clone + PartialEq + Serialize + DeserializeOwned {
@@ -243,15 +249,13 @@ fn merge_elements<T: Element>(
     let base_of = |key: &T::Key| find(base, key).map(|i| &base[i]);
     let ((mine, mine_changed), (theirs, theirs_changed)) = (mine, theirs);
     // Présent d'un seul côté : un ajout, ou une suppression de l'autre.
-    let alone = |element: &T, changed: &Touched, out: &mut Synced| match base_of(&element.key()) {
-        None => true,
-        Some(old) if old == element && !element.has_secret(changed) => false,
-        Some(_) => out.kept.insert(element.item()),
+    let alone = |element: &T, changed: &Touched| {
+        base_of(&element.key()).is_none_or(|old| old != element || element.has_secret(changed))
     };
     let mut merged = Vec::new();
     for t in theirs {
         let Some(index) = find(mine, &t.key()) else {
-            if alone(t, theirs_changed, out) {
+            if alone(t, theirs_changed) {
                 merged.push(t.clone());
             }
             continue;
@@ -279,25 +283,36 @@ fn merge_elements<T: Element>(
         merged.push(element);
     }
     for m in mine {
-        if find(theirs, &m.key()).is_none() && alone(m, mine_changed, out) {
+        if find(theirs, &m.key()).is_none() && alone(m, mine_changed) {
             merged.push(m.clone());
         }
     }
     merged
 }
 
+impl HostData {
+    /// Identifiants des actions et des mots de passe à la demande (hôtes et dossiers) : ceux
+    /// qui peuvent avoir un secret dans le trousseau.
+    pub fn secret_ids(&self) -> HashSet<u64> {
+        let hosts = self.hosts.iter().map(|h| (&h.actions, &h.passwords));
+        let folders = self.folders.iter().map(|f| (&f.actions, &f.passwords));
+        hosts
+            .chain(folders)
+            .flat_map(|(actions, passwords)| {
+                let actions = actions.iter().map(|a| a.id);
+                actions.chain(passwords.iter().map(|p| p.id))
+            })
+            .collect()
+    }
+}
+
 fn is_ready(data: &HostData) -> bool {
-    let secrets = |actions: &[super::LogonAction], passwords: &[super::SessionPassword]| {
-        actions.iter().all(|a| is_unique(a.id)) && passwords.iter().all(|p| is_unique(p.id))
-    };
-    data.hosts
-        .iter()
-        .all(|h| is_unique(h.id) && secrets(&h.actions, &h.passwords))
-        && data.snippets.iter().all(|s| is_unique(s.id))
-        && data
-            .folders
-            .iter()
-            .all(|f| secrets(&f.actions, &f.passwords))
+    let hosts = data.hosts.iter().map(|h| h.id);
+    let snippets = data.snippets.iter().map(|s| s.id);
+    hosts
+        .chain(snippets)
+        .chain(data.secret_ids())
+        .all(is_unique)
 }
 
 fn has_jump_error(data: &HostData) -> bool {
@@ -509,8 +524,6 @@ mod tests {
         let mut names: Vec<&str> = merged.data.hosts.iter().map(|h| h.name.as_str()).collect();
         names.sort_unstable();
         assert_eq!(names, ["b2", "c2", "nouveau-eux", "nouveau-moi"]);
-        let kept = [Item::Host(ID + 2), Item::Host(ID + 3)].into();
-        assert_eq!(merged.kept, kept);
         settles(&merged.data, &theirs);
     }
 
@@ -553,7 +566,7 @@ mod tests {
         assert_eq!(merged.data.hosts.len(), 3);
         assert_eq!(merged.data.hosts[0].tags, ["moi"]);
         assert!(merged.data.hosts[0].color.is_some());
-        assert!(merged.lost.is_empty() && merged.kept.is_empty());
+        assert!(merged.lost.is_empty());
     }
 
     #[test]
@@ -616,11 +629,12 @@ mod tests {
         let base = map(&[(1, "a"), (2, "b"), (3, "c"), (4, "d"), (5, "e")]);
         let mine = map(&[(1, "a"), (2, "moi"), (3, "moi"), (5, "e"), (6, "n")]);
         let theirs = map(&[(1, "eux"), (2, "b"), (3, "eux"), (4, "d")]);
-        let (merged, lost) = merge_values(&base, &mine, &theirs, |_| false);
+        let merged = merge_values(&base, &mine, &theirs, |_| false);
+        let lost = lost_values(&base, &mine, &merged);
         assert_eq!(merged, map(&[(1, "eux"), (2, "moi"), (3, "eux"), (6, "n")]));
         assert_eq!(lost, map(&[(3, "moi")]));
         // Le propriétaire de 4 et 5 a été gardé : leurs valeurs aussi.
-        let (merged, _) = merge_values(&base, &mine, &theirs, |k| *k >= 4);
+        let merged = merge_values(&base, &mine, &theirs, |k| *k >= 4);
         assert_eq!((merged[&4], merged[&5]), ("d", "e"));
     }
 }
