@@ -1156,3 +1156,6 @@ transfer-missing-keys =
         [one] { $count } host or folder uses a keychain key that is not in this file.
        *[other] { $count } hosts or folders use a keychain key that is not in this file.
     }
+
+# Synchronisation (étape 40)
+sync-backup-failed = Nothing changed: copying your files failed ({ $error }).

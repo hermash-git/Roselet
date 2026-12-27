@@ -1175,3 +1175,6 @@ transfer-missing-keys =
         [one] { $count } hôte ou dossier utilise une clé du trousseau qui n'est pas dans ce fichier.
        *[other] { $count } hôtes ou dossiers utilisent une clé du trousseau qui n'est pas dans ce fichier.
     }
+
+# Synchronisation (étape 40)
+sync-backup-failed = Rien n'a changé : la copie de vos fichiers a échoué ({ $error }).

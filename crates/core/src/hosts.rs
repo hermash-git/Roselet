@@ -8,9 +8,13 @@ use serde::{Deserialize, Serialize};
 use crate::{HostKeyPolicy, Target};
 
 mod renumber;
+mod sync;
 mod transfer;
 
 pub use renumber::NewIds;
+pub use sync::{
+    Item, Lost, LostFields, NotUnique, Synced, Touched, merge_fields, merge_lists, merge_values,
+};
 pub use transfer::{Conflict, Counts, HostData, MergeReport, Merged};
 
 /// Version du format de `hosts.toml`.

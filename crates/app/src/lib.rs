@@ -42,6 +42,7 @@ pub mod snippets;
 pub mod ssh_keys;
 pub mod stacks;
 pub mod storage;
+pub mod sync;
 pub mod tab;
 pub mod tailscale;
 pub mod theme;

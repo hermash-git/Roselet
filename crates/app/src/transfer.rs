@@ -644,17 +644,8 @@ impl App {
         let before = self.store.clone()?;
         let mut merged = before.clone();
         let report = merged.merge(bundle.list.clone(), conflict);
-        let file = before.path();
-        let backup = if file.exists() {
-            let stamp = jiff::ZonedDateTime::now().strftime("%Y%m%d-%H%M%S");
-            let copy = file.with_file_name(format!("hosts.toml.{stamp}.bak"));
-            // `fs::copy` garde les droits (0600).
-            std::fs::copy(file, &copy)
-                .map_err(|e| t!("transfer-backup-failed", error = e.to_string()))?;
-            Some(copy)
-        } else {
-            None
-        };
+        let backup = crate::sync::backup(before.path())
+            .map_err(|e| t!("transfer-backup-failed", error = e.to_string()))?;
         self.store = Ok(merged);
         if let Err(error) = self.save_store() {
             self.store = Ok(before);
