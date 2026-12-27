@@ -35,6 +35,6 @@ pub use sftp::{
     BatchProgress, BatchSummary, CancelFlag, Entry, EntryKind, Plan, PlanFile, Progress, Sftp,
 };
 pub use shell::{CloseReason, LostReason, OUTPUT_BATCH, Shell, ShellEvent};
-pub use stored_key::{StoredKey, describe_public_key, read_key_file};
+pub use stored_key::{StoredKey, describe_public_key, read_key_file, read_stored_key};
 pub use tunnel::{ForwardError, Tunnel, TunnelKind, TunnelSpec, TunnelStats};
 pub use zeroize::Zeroizing;

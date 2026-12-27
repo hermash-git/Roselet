@@ -95,6 +95,7 @@ pub fn core(error: &Error) -> String {
             file = shown(path),
             error = source.to_string()
         ),
+        Error::StoredKey { source } => t!("err-stored-key", error = source.to_string()),
         Error::TunnelBind { addr, source } => t!(
             "err-tunnel-bind",
             addr = addr.as_str(),

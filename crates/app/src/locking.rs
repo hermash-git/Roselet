@@ -90,6 +90,8 @@ pub struct LockScreen {
     /// Mot de passe affiché en clair (« Afficher », choix volontaire ; masqué à chaque
     /// nouveau verrouillage).
     pub show: bool,
+    /// Pourquoi le trousseau est demandé, si ce n'est pas un simple verrouillage.
+    pub reason: Option<String>,
 }
 
 impl LockScreen {
@@ -100,6 +102,7 @@ impl LockScreen {
             busy: false,
             can_skip,
             show: false,
+            reason: None,
         }
     }
 }
@@ -399,6 +402,9 @@ impl App {
         self.remembered.clear();
         self.remembered_actions.clear();
         self.remembered_sudo.clear();
+        self.after_unlock = None;
+        self.ssh_keys = Default::default();
+        self.refresh_form_inherited();
         // Mots de passe saisis et fichier ouvert dans Réglages › Import et export.
         if let Some(page) = &mut self.settings_page {
             page.transfer = Default::default();
@@ -464,7 +470,9 @@ impl App {
                     // L'activité n'est pas suivie sous l'écran de verrouillage : on repart de
                     // maintenant, sinon le coffre se reverrouillerait aussitôt.
                     self.last_activity = Instant::now();
-                    return self.forget_pending_secrets();
+                    self.refresh_form_inherited();
+                    let forgotten = self.forget_pending_secrets();
+                    return Task::batch([forgotten, self.resume_after_unlock()]);
                 }
             }
             VaultMessage::Unlocked(Err(error)) => {
@@ -479,6 +487,7 @@ impl App {
                 if self.lock_screen.as_ref().is_some_and(|s| s.can_skip) {
                     self.lock_screen = None;
                     self.last_activity = Instant::now();
+                    self.cancel_after_unlock();
                 }
             }
             VaultMessage::CreatePassword(value) => {
@@ -696,9 +705,15 @@ impl App {
             text(t!("vault-card-locked"))
                 .size(t.text.lock)
                 .color(c.text),
-            text(t!("vault-lock-prompt"))
-                .size(t.text.md)
-                .color(c.text_muted),
+            text(
+                screen
+                    .reason
+                    .clone()
+                    .unwrap_or_else(|| t!("vault-lock-prompt"))
+            )
+            .size(t.text.md)
+            .color(c.text_muted)
+            .center(),
             Space::new().height(t.spacing.x(1.0)),
             field,
         ]

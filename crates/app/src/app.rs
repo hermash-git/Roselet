@@ -23,6 +23,7 @@ use crate::settings::{self, Settings, ThemeChoice};
 use crate::settings_view::{SettingsMsg, SettingsPage};
 use crate::sftp_session::{self, Direction, SftpEvent};
 use crate::sftp_tab::{SftpAction, SftpMsg, SftpState, SftpTab};
+use crate::ssh_keys::AfterUnlock;
 use crate::storage::{self, Paths};
 use crate::tab::{KeyOutcome, Tab, TabState};
 use crate::theme::Theme;
@@ -210,6 +211,10 @@ pub struct App {
     pub(crate) vault: VaultState,
     pub(crate) lock_screen: Option<LockScreen>,
     pub(crate) create_vault: Option<CreateVault>,
+    /// Connexion qui attend l'ouverture du trousseau (sa clé SSH y est rangée).
+    pub(crate) after_unlock: Option<crate::ssh_keys::AfterUnlock>,
+    /// Page Trousseau : clé SSH en cours d'ajout ou de suppression.
+    pub(crate) ssh_keys: crate::ssh_keys::KeysPage,
     pub(crate) save_queue: SaveQueue,
     /// Dernière activité (touche, clic, molette) et délai de verrouillage automatique.
     pub(crate) last_activity: Instant,
@@ -254,6 +259,7 @@ pub enum Message {
     OpenSettingsAt(crate::settings_view::Section),
     Update(crate::update_view::UpdateMsg),
     Settings(SettingsMsg),
+    SshKey(crate::ssh_keys::KeyMsg),
     Plugin(crate::plugins::PluginMsg),
     /// Connexion Docker d'un hôte (plugins).
     Docker((u64, crate::docker_link::DockerEvent)),
@@ -445,6 +451,8 @@ impl App {
             vault,
             lock_screen,
             create_vault: None,
+            after_unlock: None,
+            ssh_keys: Default::default(),
             save_queue: SaveQueue::default(),
             last_activity: Instant::now(),
             closing: Vec::new(),
@@ -893,7 +901,7 @@ impl App {
     }
 
     /// Suite de la connexion une fois la clé d'hôte reconnue : secret éventuel, puis onglet.
-    fn continue_connect(&mut self, host_id: u64) -> Task<Message> {
+    pub(crate) fn continue_connect(&mut self, host_id: u64) -> Task<Message> {
         let Some(host) = self.host(host_id).cloned() else {
             return Task::none();
         };
@@ -909,6 +917,7 @@ impl App {
                     return Task::none();
                 }
             },
+            HostAuth::StoredKey { id } => return self.connect_with_stored_key(&host, *id),
             // L'agent signe à notre place : aucun secret à demander.
             HostAuth::Agent => None,
         };
@@ -938,7 +947,11 @@ impl App {
 
     /// Fin du parcours d'un hôte (clé reconnue, secret obtenu) : saut suivant d'un rebond,
     /// ou ouverture de l'onglet (ou de la connexion des tunnels).
-    fn open_tab(&mut self, host: &Host, secret: Option<Zeroizing<String>>) -> Task<Message> {
+    pub(crate) fn open_tab(
+        &mut self,
+        host: &Host,
+        secret: Option<Zeroizing<String>>,
+    ) -> Task<Message> {
         let step = if !host.protocol.is_ssh() {
             Step::Open(Box::new(direct_connection(host)), SecretSlot::default())
         } else {
@@ -1126,13 +1139,14 @@ impl App {
                 Ok(true) => stored().map(Some),
                 Err(_) => None,
             },
+            HostAuth::StoredKey { id } => self.stored_key(*id).map(Some),
             HostAuth::Agent => Some(None),
         }
     }
 
     /// « Reconnecter » (bandeau) : tout de suite si le secret est disponible, sinon on le
     /// demande, puis l'onglet est relancé sur place.
-    fn reconnect(&mut self, id: TabId) -> Task<Message> {
+    pub(crate) fn reconnect(&mut self, id: TabId) -> Task<Message> {
         let Some(host_id) = self
             .tabs
             .iter()
@@ -1163,6 +1177,9 @@ impl App {
         let kind = match self.host(host_id).map(|h| &h.auth) {
             Some(HostAuth::Password) => SecretKind::Password,
             Some(HostAuth::Key { .. }) => SecretKind::Passphrase,
+            Some(HostAuth::StoredKey { .. }) => {
+                return self.ask_for_stored_key(host_id, AfterUnlock::Reconnect(id));
+            }
             _ => return Task::none(),
         };
         self.modal = Some(Modal::Secret(SecretPrompt {
@@ -1361,6 +1378,7 @@ impl App {
                 return task;
             }
             Message::Settings(message) => return self.settings_update(message),
+            Message::SshKey(message) => return self.ssh_key_update(message),
             Message::Plugin(message) => return self.plugin_update(message),
             Message::Docker((host_id, event)) => {
                 let asked = matches!(event, crate::docker_link::DockerEvent::NeedSudo { .. });
@@ -1773,6 +1791,11 @@ impl App {
             FormAction::None => {}
             FormAction::Run(task) => return task.map(Message::Form),
             FormAction::Cancel => self.form = None,
+            FormAction::OpenKeychain => {
+                if matches!(self.vault, VaultState::Locked) {
+                    return self.vault_update(locking::VaultMessage::StatusClicked);
+                }
+            }
             FormAction::SaveFolder(folder) => return self.save_folder(*folder),
             FormAction::Save(host) => {
                 let Ok(store) = &mut self.store else {
@@ -1871,10 +1894,12 @@ impl App {
     }
 
     /// Valeurs que les dossiers transmettent à l'hôte ou au dossier du formulaire.
-    fn refresh_form_inherited(&mut self) {
+    pub(crate) fn refresh_form_inherited(&mut self) {
+        let keys = self.key_choices();
         let (Some(form), Ok(store)) = (&mut self.form, &self.store) else {
             return;
         };
+        form.keys = keys;
         form.inherited = store.inherited(form.inherit_from().as_deref());
     }
 

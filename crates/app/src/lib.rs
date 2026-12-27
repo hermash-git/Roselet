@@ -39,6 +39,7 @@ pub mod settings_view;
 pub mod sftp_session;
 pub mod sftp_tab;
 pub mod snippets;
+pub mod ssh_keys;
 pub mod stacks;
 pub mod storage;
 pub mod tab;

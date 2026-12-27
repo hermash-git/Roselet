@@ -15,7 +15,7 @@ use iced::{Alignment, Element, Task};
 use roselet_core::{
     Conflict, Counts, HostAuth, HostData, KnownKey, MergeReport, PublicKey, Zeroizing,
 };
-use roselet_vault::{MIN_MASTER_LEN, VaultError, check_master};
+use roselet_vault::{MIN_MASTER_LEN, SshKey, VaultError, check_master};
 use serde::{Deserialize, Serialize};
 
 use crate::app::{App, Message};
@@ -55,6 +55,18 @@ pub struct Bundle {
         skip_serializing_if = "Vec::is_empty"
     )]
     action_secrets: Vec<SecretEntry>,
+    #[serde(default, rename = "ssh_key", skip_serializing_if = "Vec::is_empty")]
+    ssh_keys: Vec<KeyEntry>,
+}
+
+/// Clé SSH du trousseau. La clé publique est recalculée à l'arrivée : celle d'un fichier
+/// piégé pourrait être une autre, que l'utilisateur recopierait sur ses serveurs.
+#[derive(Serialize, Deserialize)]
+struct KeyEntry {
+    id: u64,
+    name: String,
+    #[serde(with = "secret_text")]
+    private: Zeroizing<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -118,19 +130,32 @@ impl Bundle {
     }
 
     fn secrets(&self) -> usize {
-        self.host_secrets.len() + self.action_secrets.len()
+        self.host_secrets.len() + self.action_secrets.len() + self.ssh_keys.len()
+    }
+
+    /// Hôtes et dossiers dont la clé SSH n'est ni dans le fichier ni dans `vault`.
+    fn missing_keys(&self, vault: Option<&roselet_vault::Vault>) -> usize {
+        self.auths()
+            .filter(|auth| match auth {
+                HostAuth::StoredKey { id } => {
+                    !self.ssh_keys.iter().any(|k| k.id == *id)
+                        && vault.is_none_or(|v| v.ssh_key(*id).is_none())
+                }
+                _ => false,
+            })
+            .count()
+    }
+
+    fn auths(&self) -> impl Iterator<Item = &HostAuth> {
+        let folders = self.list.folders.iter().filter_map(|f| f.auth.as_ref());
+        self.list.hosts.iter().map(|h| &h.auth).chain(folders)
     }
 
     /// Hôtes et dossiers qui se connectent avec un fichier de clé, jamais exporté.
     fn key_files(&self) -> usize {
-        let uses_key = |auth: &HostAuth| matches!(auth, HostAuth::Key { .. });
-        let hosts = self.list.hosts.iter().filter(|h| uses_key(&h.auth));
-        let folders = self
-            .list
-            .folders
-            .iter()
-            .filter(|f| f.auth.as_ref().is_some_and(uses_key));
-        hosts.count() + folders.count()
+        self.auths()
+            .filter(|auth| matches!(auth, HostAuth::Key { .. }))
+            .count()
     }
 
     /// Clés lisibles ; une ligne abîmée est ignorée (l'hôte sera confirmé à la connexion).
@@ -462,6 +487,7 @@ impl App {
             }
         }
         let (mut host_secrets, mut action_secrets) = (Vec::new(), Vec::new());
+        let mut ssh_keys = Vec::new();
         if let (true, Some(vault)) = (with_secrets, self.vault.vault()) {
             let entry = |id, secret: Option<_>| {
                 Some(SecretEntry {
@@ -483,6 +509,15 @@ impl App {
                 .into_iter()
                 .filter_map(|id| entry(id, vault.action(id)))
                 .collect();
+            ssh_keys = vault
+                .ssh_keys()
+                .into_iter()
+                .map(|(id, key)| KeyEntry {
+                    id,
+                    name: key.name.clone(),
+                    private: key.private.clone(),
+                })
+                .collect();
         }
         Ok(Bundle {
             format: FORMAT,
@@ -493,6 +528,7 @@ impl App {
             server_keys,
             host_secrets,
             action_secrets,
+            ssh_keys,
         })
     }
 
@@ -579,7 +615,10 @@ impl App {
             failed = true;
             lines.push(errors::core(&e));
         }
-        match self.import_secrets(bundle.host_secrets, bundle.action_secrets, &report) {
+        let secrets = self
+            .import_secrets(bundle.host_secrets, bundle.action_secrets, &report)
+            .and_then(|count| Ok(count + self.import_keys(bundle.ssh_keys)?));
+        match secrets {
             Ok(0) => {}
             Ok(count) => {
                 lines.push(t!("transfer-imported-secrets", count = count));
@@ -659,6 +698,33 @@ impl App {
                 self.remembered_actions.remove(&place.id);
                 count += 1;
             }
+        }
+        Ok(count)
+    }
+
+    /// Ajoute les clés SSH du fichier sous leur identifiant, tiré au hasard : déjà là = la même
+    /// clé, gardée telle quelle. Une clé illisible est ignorée. Renvoie leur nombre.
+    fn import_keys(&mut self, keys: Vec<KeyEntry>) -> Result<usize, String> {
+        let VaultState::Unlocked(vault) = &mut self.vault else {
+            return Ok(0);
+        };
+        let mut count = 0;
+        for entry in keys {
+            if vault.ssh_key(entry.id).is_some() {
+                continue;
+            }
+            let Ok(key) = roselet_core::read_stored_key(&entry.private) else {
+                continue;
+            };
+            let key = SshKey {
+                name: entry.name.chars().take(crate::ssh_keys::MAX_NAME).collect(),
+                public: key.public,
+                private: key.private,
+            };
+            let _ = vault
+                .set_ssh_key(entry.id, key)
+                .map_err(|e| errors::vault(&e))?;
+            count += 1;
         }
         Ok(count)
     }
@@ -880,6 +946,10 @@ impl App {
         if key_files > 0 {
             col = col.push(ui::caption(t, t!("transfer-key-files", count = key_files)));
         }
+        let missing = bundle.missing_keys(self.vault.vault());
+        if missing > 0 {
+            col = col.push(ui::caption(t, t!("transfer-missing-keys", count = missing)));
+        }
         if !report.dropped_jumps.is_empty() {
             let names = report.dropped_jumps.join(", ");
             col = col.push(ui::caption(t, t!("transfer-dropped-jumps", names = names)));
@@ -1090,6 +1160,46 @@ mod tests {
         open_in(&mut app, bundle);
         send(&mut app, TransferMsg::Apply);
         assert_eq!(secret(&app, "web").as_deref(), Some("secret-web"));
+    }
+
+    #[test]
+    fn keychain_ssh_keys_go_with_the_secrets_and_their_public_part_is_recomputed() {
+        let (key, other) = (1 << 40, 1 << 41);
+        let mut source = machine(vec![host(1 << 42, "web", "10.0.0.1")], &[]);
+        let store = source.store.as_mut().unwrap();
+        store.update(1 << 42, |h| h.auth = HostAuth::StoredKey { id: key });
+        let private = crate::ssh_keys::tests::private_key('A');
+        let read = roselet_core::read_stored_key(&private).unwrap();
+        let VaultState::Unlocked(vault) = &mut source.vault else {
+            panic!("trousseau ouvert");
+        };
+        let mut stored = SshKey {
+            name: "perso".into(),
+            public: "ssh-ed25519 AAAA piégée".into(),
+            private: read.private,
+        };
+        let _ = vault.set_ssh_key(key, stored.clone()).unwrap();
+        stored.private = Zeroizing::new("abîmée".into());
+        let _ = vault.set_ssh_key(other, stored).unwrap();
+
+        // Sans les secrets : la clé ne part pas, et l'aperçu peut le dire.
+        let bundle = source.bundle(false).unwrap();
+        assert!(!bundle.to_text().unwrap().contains("PRIVATE KEY"));
+        assert_eq!((bundle.secrets(), bundle.missing_keys(None)), (0, 1));
+
+        let text = source.bundle(true).unwrap().to_text().unwrap();
+        let bundle = Bundle::parse(text.as_bytes()).ok().unwrap();
+        assert_eq!((bundle.secrets(), bundle.missing_keys(None)), (2, 0));
+        let mut app = machine(Vec::new(), &[]);
+        open_in(&mut app, bundle);
+        send(&mut app, TransferMsg::Apply);
+        let vault = app.vault.vault().unwrap();
+        assert_eq!(vault.ssh_key(key).unwrap().public, read.public);
+        assert!(vault.ssh_key(other).is_none(), "clé illisible ignorée");
+        assert_eq!(
+            app.store.as_ref().unwrap().hosts()[0].auth,
+            HostAuth::StoredKey { id: key }
+        );
     }
 
     #[test]

@@ -299,6 +299,8 @@ fn auth(method: &HostAuth, secret: Option<Zeroizing<String>>) -> Auth {
             path: path.clone(),
             passphrase: secret,
         },
+        // Le secret EST la clé, prise dans le trousseau ouvert ; vide = refusée sans trafic.
+        HostAuth::StoredKey { .. } => Auth::StoredKey(secret.unwrap_or_default()),
         // Aucun secret : l'agent (variable SSH_AUTH_SOCK) signe à notre place.
         HostAuth::Agent => Auth::Agent { socket: None },
     }

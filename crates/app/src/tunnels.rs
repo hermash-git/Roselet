@@ -261,6 +261,7 @@ impl App {
             && !self.probing.contains(&host_id)
             && !self.chain_pending(host_id)
             && self.modal.is_none()
+            && self.after_unlock.is_none()
     }
 
     pub(crate) fn tunnels_update(&mut self, message: TunnelMsg) -> Task<Message> {

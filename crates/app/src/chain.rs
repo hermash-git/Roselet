@@ -211,7 +211,7 @@ impl App {
     /// Vrai si un parcours vers `host_id` attend encore une clé ou une réponse.
     pub(crate) fn chain_pending(&self, host_id: u64) -> bool {
         self.chain.as_ref().is_some_and(|c| c.target == host_id)
-            && (!self.probing.is_empty() || self.modal.is_some())
+            && (!self.probing.is_empty() || self.modal.is_some() || self.after_unlock.is_some())
     }
 
     /// Secrets d'une reconnexion SANS invite : cible (`secret`) et chaque rebond

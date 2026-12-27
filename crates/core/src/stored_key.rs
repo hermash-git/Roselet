@@ -33,11 +33,18 @@ impl fmt::Debug for StoredKey {
 
 /// Lit un fichier de clé privée. [`Error::KeyNeedsPassphrase`] s'il en faut une.
 pub fn read_key_file(path: &Path, passphrase: Option<&str>) -> Result<StoredKey> {
-    let failed = |source: russh::keys::ssh_key::Error| Error::KeyLoad {
-        path: path.to_owned(),
+    texts(&load_key(path, passphrase)?)
+}
+
+/// Relit une clé déjà rangée (import) : la clé publique est recalculée, jamais crue sur parole.
+pub fn read_stored_key(private: &str) -> Result<StoredKey> {
+    texts(&parse(private)?)
+}
+
+fn texts(key: &PrivateKey) -> Result<StoredKey> {
+    let failed = |source: russh::keys::ssh_key::Error| Error::StoredKey {
         source: source.into(),
     };
-    let key = load_key(path, passphrase)?;
     Ok(StoredKey {
         private: key.to_openssh(LineEnding::LF).map_err(failed)?,
         public: key.public_key().to_openssh().map_err(failed)?,

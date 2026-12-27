@@ -107,7 +107,7 @@ auto-lock-status =
         [60] Automatic lock after 1 h of inactivity
        *[other] Automatic lock after { $minutes } min of inactivity
     }
-keychain-subtitle = Passwords and passphrases encrypted locally (age, scrypt), protected by your master password.
+keychain-subtitle = Passwords, passphrases and SSH keys encrypted locally (age, scrypt), protected by your master password.
 keychain-absent = No keychain
 keychain-absent-detail = Create a keychain so you no longer retype your passwords and passphrases. Without it, they are asked at every connection.
 keychain-locked-detail = Saved secrets stay encrypted while the keychain is locked.
@@ -1062,10 +1062,10 @@ local-restart = Restart
 ## Settings › Import and export
 
 transfer-export-title = Export
-transfer-export-hint = One encrypted file with your hosts, folders, snippets, tunnels, trusted server keys and settings, to open on another machine. Your SSH key files and your plugins are not included.
+transfer-export-hint = One encrypted file with your hosts, folders, snippets, tunnels, trusted server keys and settings, to open on another machine. Your SSH key files and your plugins are not included. Keychain SSH keys go with its secrets.
 transfer-password = File password (at least { $min } characters)
-transfer-with-secrets = Include the keychain secrets
-transfer-secrets-warning = The file will hold all your passwords: whoever has the file and its password has everything. Type your master password again to confirm.
+transfer-with-secrets = Include the keychain secrets and SSH keys
+transfer-secrets-warning = The file will hold all your passwords and the keychain's SSH keys: whoever has the file and its password has everything. Type your master password again to confirm.
 transfer-secrets-closed = Keychain secrets are not included. To add them, open the keychain first.
 transfer-export = Export…
 transfer-exporting = Exporting…
@@ -1119,3 +1119,40 @@ transfer-imported-secrets =
     }
 transfer-backup = Copy of your previous list: { $file }
 transfer-backup-failed = Nothing was imported: copying your list failed ({ $error }).
+
+# SSH keys in the keychain (step 39)
+err-stored-key = cannot read the SSH key from the keychain: { $error }
+vault-lock-for-key = The SSH key of "{ $name }" is in the keychain: enter your master password to connect.
+ssh-key-missing = The SSH key chosen for "{ $name }" is not in this keychain: add it from the Keychain page, then choose it in the host or its folder.
+form-key-source = Where the key comes from
+form-key-file = A key file
+form-key-locked = Keychain key (keychain locked)
+form-key-gone = Key not in the keychain
+form-open-keychain = Open the keychain to see its keys
+form-no-stored-key = You can also store a key in the keychain, from the Keychain page: it will follow your exports.
+form-stored-key-hint = The key is read from the keychain, which must be open to connect. No passphrase is asked.
+ssh-keys-title = SSH keys
+ssh-keys-none = No stored key. A keychain key can serve several hosts and follows your exports along with the secrets.
+ssh-key-add = Add a key…
+ssh-key-name = Key name
+ssh-key-passphrase = Key passphrase
+ssh-key-add-hint = The original file is neither changed nor deleted. The passphrase is used once and not kept: the keychain protects the key.
+ssh-key-save = Store in the keychain
+ssh-key-reading = Reading…
+ssh-key-name-required = Give the key a name.
+ssh-key-name-taken = A key is already called "{ $name }".
+ssh-key-passphrase-required = This key is protected: enter its passphrase.
+ssh-key-already = This key is already in the keychain, as "{ $name }".
+ssh-key-added = Key "{ $name }" stored in the keychain.
+ssh-key-copied = Public key of "{ $name }" copied.
+ssh-key-copy-public = Copy public key
+ssh-key-unused = Not used by any host
+ssh-key-used-by = Used by: { $names }
+ssh-key-in-use = A host or a folder still uses this key: it was not removed.
+ssh-key-remove = Remove
+ssh-key-remove-confirm = Remove for good?
+transfer-missing-keys =
+    { $count ->
+        [one] { $count } host or folder uses a keychain key that is not in this file.
+       *[other] { $count } hosts or folders use a keychain key that is not in this file.
+    }

@@ -73,6 +73,9 @@ pub enum FormMessage {
     User(String),
     Auth(AuthChoice),
     KeyPath(String),
+    /// Clé du trousseau choisie (identifiant 0 = un fichier de clé).
+    StoredKey(HostChoice),
+    OpenKeychain,
     Browse,
     Browsed(Option<PathBuf>),
     Group(String),
@@ -125,7 +128,34 @@ pub enum FormAction {
     Save(Box<Host>),
     /// Réglages d'un dossier (formulaire en mode dossier).
     SaveFolder(Box<Folder>),
+    /// Ouvrir le trousseau, pour choisir une de ses clés.
+    OpenKeychain,
     Cancel,
+}
+
+/// Clés SSH du trousseau, telles que le formulaire peut les proposer.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct KeyChoices {
+    pub list: Vec<HostChoice>,
+    /// Trousseau fermé : les noms ne sont pas lisibles.
+    pub locked: bool,
+}
+
+impl KeyChoices {
+    fn name(&self, id: u64) -> String {
+        match self.list.iter().find(|c| c.id == id) {
+            Some(choice) => choice.name.clone(),
+            None if self.locked => t!("form-key-locked"),
+            None => t!("form-key-gone"),
+        }
+    }
+}
+
+fn stored_key_id(auth: &HostAuth) -> Option<u64> {
+    match auth {
+        HostAuth::StoredKey { id } => Some(*id),
+        _ => None,
+    }
 }
 
 /// Erreurs de validation, affichées sous chaque champ.
@@ -152,6 +182,10 @@ pub struct HostForm {
     pub user: String,
     pub auth: AuthChoice,
     pub key_path: String,
+    /// Clé du trousseau (étape 39) ; `None` = fichier `key_path`.
+    pub stored_key: Option<u64>,
+    /// Clés du trousseau proposées, remplies par l'app.
+    pub keys: KeyChoices,
     pub group: String,
     pub tags: String,
     /// ANCIENNE empreinte de l'étape 4 (`Host::fingerprint`), conservée pour la migration
@@ -216,6 +250,8 @@ impl HostForm {
             user: default_user.into(),
             auth: AuthChoice::Password,
             key_path: "~/.ssh/id_ed25519".into(),
+            stored_key: None,
+            keys: KeyChoices::default(),
             group: String::new(),
             tags: String::new(),
             fingerprint: None,
@@ -255,6 +291,7 @@ impl HostForm {
             HostAuth::Password => (AuthChoice::Password, "~/.ssh/id_ed25519".to_owned()),
             HostAuth::Inherit => (AuthChoice::Inherit, "~/.ssh/id_ed25519".to_owned()),
             HostAuth::Key { path } => (AuthChoice::Key, path.display().to_string()),
+            HostAuth::StoredKey { .. } => (AuthChoice::Key, "~/.ssh/id_ed25519".to_owned()),
             HostAuth::Agent => (AuthChoice::Agent, String::new()),
         };
         Self {
@@ -265,6 +302,8 @@ impl HostForm {
             user: host.user.clone(),
             auth,
             key_path,
+            stored_key: stored_key_id(&host.auth),
+            keys: KeyChoices::default(),
             group: host.group.clone().unwrap_or_default(),
             tags: host.tags.join(", "),
             fingerprint: host.fingerprint.clone(),
@@ -311,8 +350,10 @@ impl HostForm {
             None | Some(HostAuth::Inherit) => (AuthChoice::Inherit, form.key_path.clone()),
             Some(HostAuth::Password) => (AuthChoice::Password, form.key_path.clone()),
             Some(HostAuth::Key { path }) => (AuthChoice::Key, path.display().to_string()),
+            Some(HostAuth::StoredKey { .. }) => (AuthChoice::Key, form.key_path.clone()),
             Some(HostAuth::Agent) => (AuthChoice::Agent, String::new()),
         };
+        form.stored_key = folder.auth.as_ref().and_then(stored_key_id);
         form.folder = Some(folder.path.clone());
         form.group = folder.path.clone();
         form.user = folder.user.clone().unwrap_or_default();
@@ -417,7 +458,7 @@ impl HostForm {
     }
 
     fn key_path_error(&self) -> Option<String> {
-        if self.is_direct() {
+        if self.is_direct() || self.stored_key.is_some() {
             return None;
         }
         match self.auth {
@@ -433,8 +474,11 @@ impl HostForm {
         match self.auth {
             AuthChoice::Inherit => HostAuth::Inherit,
             AuthChoice::Password => HostAuth::Password,
-            AuthChoice::Key => HostAuth::Key {
-                path: self.key_path_expanded(),
+            AuthChoice::Key => match self.stored_key {
+                Some(id) => HostAuth::StoredKey { id },
+                None => HostAuth::Key {
+                    path: self.key_path_expanded(),
+                },
             },
             AuthChoice::Agent => HostAuth::Agent,
         }
@@ -563,6 +607,10 @@ impl HostForm {
             FormMessage::User(v) => self.user = v,
             FormMessage::Auth(choice) => self.auth = choice,
             FormMessage::KeyPath(v) => self.key_path = v,
+            FormMessage::StoredKey(choice) => {
+                self.stored_key = (choice.id != 0).then_some(choice.id);
+            }
+            FormMessage::OpenKeychain => return FormAction::OpenKeychain,
             FormMessage::Browse => {
                 let start = self.home.join(".ssh");
                 let title = t!("form-choose-key");
@@ -1425,16 +1473,23 @@ impl HostForm {
                     Some(HostAuth::Key { path }) => {
                         format!("{} ({})", t!("form-auth-key"), path.display())
                     }
+                    Some(HostAuth::StoredKey { id }) => {
+                        format!("{} ({})", t!("form-auth-key"), self.keys.name(*id))
+                    }
                     Some(HostAuth::Agent) => t!("form-auth-agent"),
                     _ => t!("secret-password"),
                 };
                 t!("form-auth-inherit-hint", method = method)
             }
             AuthChoice::Password => t!("form-auth-password-hint"),
+            AuthChoice::Key if self.stored_key.is_some() => t!("form-stored-key-hint"),
             AuthChoice::Key => t!("form-auth-key-hint"),
             AuthChoice::Agent => agent_hint(),
         };
         if self.auth == AuthChoice::Key {
+            col = col.push(self.key_picker(t));
+        }
+        if self.auth == AuthChoice::Key && self.stored_key.is_none() {
             col = col.push(
                 row![
                     self.field(
@@ -1455,6 +1510,50 @@ impl HostForm {
         }
         col.push(text(hint).size(t.text.md).color(c.text_muted))
             .into()
+    }
+
+    /// D'où vient la clé : un fichier, ou une clé du trousseau.
+    fn key_picker<'a>(&'a self, t: &'a Theme) -> Element<'a, FormMessage> {
+        let mut choices = vec![HostChoice {
+            id: 0,
+            name: t!("form-key-file"),
+        }];
+        choices.extend(self.keys.list.iter().cloned());
+        // Trousseau fermé, ou clé absente : le choix enregistré reste visible.
+        if let Some(id) = self.stored_key
+            && !choices.iter().any(|c| c.id == id)
+        {
+            choices.push(HostChoice {
+                id,
+                name: self.keys.name(id),
+            });
+        }
+        let selected = choices
+            .iter()
+            .find(|c| c.id == self.stored_key.unwrap_or(0))
+            .cloned();
+        let mut col = column![
+            text(t!("form-key-source"))
+                .size(t.text.md)
+                .color(t.colors.text_muted),
+            pick_list(choices, selected, FormMessage::StoredKey)
+                .text_size(t.text.base)
+                .padding([t.spacing.x(1.25), t.spacing.x(1.5)])
+                .width(Length::Fill)
+                .style(ui::pick_list_style(t)),
+        ]
+        .spacing(t.spacing.x(0.75))
+        .width(Length::Fill);
+        if self.keys.locked {
+            col = col.push(ui::link_button(
+                t,
+                t!("form-open-keychain"),
+                Some(FormMessage::OpenKeychain),
+            ));
+        } else if self.keys.list.is_empty() {
+            col = col.push(ui::caption(t, t!("form-no-stored-key")));
+        }
+        col.into()
     }
 
     fn fingerprint_view<'a>(&'a self, t: &'a Theme) -> Element<'a, FormMessage> {

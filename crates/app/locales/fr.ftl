@@ -107,7 +107,7 @@ auto-lock-status =
         [60] Verrouillage automatique après 1 h d'inactivité
        *[other] Verrouillage automatique après { $minutes } min d'inactivité
     }
-keychain-subtitle = Mots de passe et passphrases chiffrés localement (age, scrypt), protégés par votre mot de passe maître.
+keychain-subtitle = Mots de passe, passphrases et clés SSH chiffrés localement (age, scrypt), protégés par votre mot de passe maître.
 keychain-absent = Aucun trousseau
 keychain-absent-detail = Créez un trousseau pour ne plus retaper vos mots de passe et passphrases. Sans lui, ils sont demandés à chaque connexion.
 keychain-locked-detail = Les secrets enregistrés restent chiffrés tant que le trousseau est verrouillé.
@@ -1081,10 +1081,10 @@ local-restart = Relancer
 ## Réglages › Import et export
 
 transfer-export-title = Exporter
-transfer-export-hint = Un fichier chiffré avec vos hôtes, dossiers, snippets, tunnels, clés de serveur approuvées et réglages, à ouvrir sur une autre machine. Vos fichiers de clé SSH et vos plugins n'en font pas partie.
+transfer-export-hint = Un fichier chiffré avec vos hôtes, dossiers, snippets, tunnels, clés de serveur approuvées et réglages, à ouvrir sur une autre machine. Vos fichiers de clé SSH et vos plugins n'en font pas partie ; les clés SSH du trousseau partent avec ses secrets.
 transfer-password = Mot de passe du fichier ({ $min } caractères minimum)
-transfer-with-secrets = Ajouter les secrets du trousseau
-transfer-secrets-warning = Le fichier contiendra tous vos mots de passe : qui a le fichier et son mot de passe a tout. Retapez votre mot de passe maître pour confirmer.
+transfer-with-secrets = Ajouter les secrets et les clés SSH du trousseau
+transfer-secrets-warning = Le fichier contiendra tous vos mots de passe et les clés SSH du trousseau : qui a le fichier et son mot de passe a tout. Retapez votre mot de passe maître pour confirmer.
 transfer-secrets-closed = Les secrets du trousseau ne partent pas. Pour les ajouter, ouvrez d'abord le trousseau.
 transfer-export = Exporter…
 transfer-exporting = Export en cours…
@@ -1138,3 +1138,40 @@ transfer-imported-secrets =
     }
 transfer-backup = Copie de votre liste d'avant : { $file }
 transfer-backup-failed = Rien n'a été importé : la copie de votre liste a échoué ({ $error }).
+
+# Clés SSH du trousseau (étape 39)
+err-stored-key = clé SSH du trousseau illisible : { $error }
+vault-lock-for-key = La clé SSH de « { $name } » est dans le trousseau : saisissez votre mot de passe maître pour vous connecter.
+ssh-key-missing = La clé SSH choisie pour « { $name } » n'est pas dans ce trousseau : ajoutez-la depuis la page Trousseau, puis choisissez-la dans l'hôte ou son dossier.
+form-key-source = Origine de la clé
+form-key-file = Un fichier de clé
+form-key-locked = Clé du trousseau (trousseau fermé)
+form-key-gone = Clé absente du trousseau
+form-open-keychain = Ouvrir le trousseau pour voir ses clés
+form-no-stored-key = Vous pouvez aussi ranger une clé dans le trousseau, depuis la page Trousseau : elle suivra vos exports.
+form-stored-key-hint = La clé est lue dans le trousseau, qui doit être ouvert pour se connecter. Aucune passphrase n'est demandée.
+ssh-keys-title = Clés SSH
+ssh-keys-none = Aucune clé rangée. Une clé du trousseau peut servir à plusieurs hôtes et suit vos exports avec les secrets.
+ssh-key-add = Ajouter une clé…
+ssh-key-name = Nom de la clé
+ssh-key-passphrase = Passphrase de la clé
+ssh-key-add-hint = Le fichier d'origine n'est ni modifié ni supprimé. La passphrase sert une seule fois et n'est pas gardée : c'est le trousseau qui protège la clé.
+ssh-key-save = Ranger dans le trousseau
+ssh-key-reading = Lecture…
+ssh-key-name-required = Donnez un nom à la clé.
+ssh-key-name-taken = Une clé s'appelle déjà « { $name } ».
+ssh-key-passphrase-required = Cette clé est protégée : saisissez sa passphrase.
+ssh-key-already = Cette clé est déjà dans le trousseau, sous le nom « { $name } ».
+ssh-key-added = Clé « { $name } » rangée dans le trousseau.
+ssh-key-copied = Clé publique de « { $name } » copiée.
+ssh-key-copy-public = Copier la clé publique
+ssh-key-unused = Utilisée par aucun hôte
+ssh-key-used-by = Utilisée par : { $names }
+ssh-key-in-use = Cette clé sert encore à un hôte ou à un dossier : elle n'a pas été supprimée.
+ssh-key-remove = Supprimer
+ssh-key-remove-confirm = Supprimer pour de bon ?
+transfer-missing-keys =
+    { $count ->
+        [one] { $count } hôte ou dossier utilise une clé du trousseau qui n'est pas dans ce fichier.
+       *[other] { $count } hôtes ou dossiers utilisent une clé du trousseau qui n'est pas dans ce fichier.
+    }
