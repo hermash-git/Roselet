@@ -228,6 +228,38 @@ impl Approvals {
         Ok(changed)
     }
 
+    /// Hôtes renumérotés (étape 40) : l'accès Docker suit chaque hôte. Un accord que cette
+    /// version ne sait pas lire suit aussi, sans être interprété.
+    pub fn renumber_docker_hosts(
+        &mut self,
+        ids: &std::collections::HashMap<u64, u64>,
+    ) -> std::io::Result<()> {
+        for approval in self.entries.values_mut() {
+            for host in &mut approval.docker_hosts {
+                *host = ids.get(host).copied().unwrap_or(*host);
+            }
+            approval.docker_hosts.sort_unstable();
+        }
+        for value in self.unreadable.values_mut() {
+            let hosts = value.get_mut("docker_hosts").and_then(|v| v.as_array_mut());
+            for host in hosts.into_iter().flatten() {
+                let new = host
+                    .as_integer()
+                    .and_then(|h| ids.get(&u64::try_from(h).ok()?))
+                    .and_then(|&id| i64::try_from(id).ok());
+                if let Some(id) = new {
+                    *host = toml::Value::Integer(id);
+                }
+            }
+        }
+        self.save()
+    }
+
+    /// Fichier des accords.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
     /// Oublie l'accord (plugin supprimé).
     pub fn forget(&mut self, id: &str) -> std::io::Result<()> {
         if self.entries.remove(id).is_some() | self.unreadable.remove(id).is_some() {

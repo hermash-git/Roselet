@@ -66,11 +66,11 @@ pub struct MergeReport {
 }
 
 /// Identifiant tiré au hasard : le même des deux côtés désigne le même élément.
-fn is_unique(id: u64) -> bool {
+pub(super) fn is_unique(id: u64) -> bool {
     NEW_IDS.contains(&id)
 }
 
-fn same_place(a: &Host, b: &Host) -> bool {
+pub(super) fn same_place(a: &Host, b: &Host) -> bool {
     a.protocol == b.protocol && a.port == b.port && a.address.eq_ignore_ascii_case(&b.address)
 }
 
@@ -99,7 +99,17 @@ fn clear_ids(actions: &mut [LogonAction], passwords: &mut [SessionPassword]) {
     }
 }
 
-fn secret_ids<'a>(
+/// Actions et mots de passe sans leurs identifiants, pour comparer deux listes.
+pub(super) fn comparable_secrets(
+    actions: &[LogonAction],
+    passwords: &[SessionPassword],
+) -> (Vec<LogonAction>, Vec<SessionPassword>) {
+    let (mut actions, mut passwords) = (actions.to_vec(), passwords.to_vec());
+    clear_ids(&mut actions, &mut passwords);
+    (actions, passwords)
+}
+
+pub(super) fn secret_ids<'a>(
     actions: &'a mut [LogonAction],
     passwords: &'a mut [SessionPassword],
 ) -> impl Iterator<Item = &'a mut u64> {

@@ -292,6 +292,39 @@ impl Vault {
         self.save_job()
     }
 
+    /// Copie dont les secrets d'hôtes et d'actions suivent leurs nouveaux identifiants
+    /// (étape 40) ; rien n'est écrit. `keep_old` : les anciens restent aussi, pour écrire le
+    /// coffre AVANT la liste d'hôtes sans qu'une coupure entre les deux perde un secret.
+    pub fn renumbered(
+        &self,
+        hosts: &HashMap<u64, u64>,
+        actions: &HashMap<u64, u64>,
+        keep_old: bool,
+    ) -> Self {
+        let moved = |secrets: &HashMap<u64, Zeroizing<String>>, ids: &HashMap<u64, u64>| {
+            let mut result = secrets.clone();
+            for (old, &new) in ids {
+                // Un reste rangé sous le nouvel identifiant ne doit pas répondre à sa place.
+                result.remove(&new);
+                if let Some(secret) = secrets.get(old) {
+                    result.insert(new, secret.clone());
+                }
+                if !keep_old {
+                    result.remove(old);
+                }
+            }
+            result
+        };
+        Self {
+            path: self.path.clone(),
+            master: self.master.clone(),
+            secrets: moved(&self.secrets, hosts),
+            action_secrets: moved(&self.action_secrets, actions),
+            ssh_keys: self.ssh_keys.clone(),
+            work_factor: self.work_factor,
+        }
+    }
+
     /// Secret enregistré pour un hôte (copie qui s'efface à la destruction).
     pub fn get(&self, host_id: u64) -> Option<Zeroizing<String>> {
         self.secrets.get(&host_id).cloned()

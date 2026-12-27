@@ -7,8 +7,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{HostKeyPolicy, Target};
 
+mod renumber;
 mod transfer;
 
+pub use renumber::NewIds;
 pub use transfer::{Conflict, Counts, HostData, MergeReport, Merged};
 
 /// Version du format de `hosts.toml`.
