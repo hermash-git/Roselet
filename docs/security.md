@@ -804,6 +804,34 @@ Tests: plugin (78) with recorded answers, `docker_link` for the followed POST (1
   and the TOML reader make copies that are not wiped. Whoever knows the master password and has the
   file has the keys: prefer an SSH agent or a hardware key for the most sensitive servers.
 
+## Merging for synchronisation (40) — 2026-12-27, to be reviewed
+
+No screen uses this yet, and nothing goes over the network: it is the calculation that the
+synchronisation will run on each machine, with the keychain open.
+
+- Three versions are compared: this machine, the server, and the last one they shared. A change made
+  on one side is taken. If both sides changed the same field, the server wins and **the value from
+  here is set aside in the keychain**, encrypted, to be taken back later. Set-aside values stay on
+  this machine.
+- Something deleted on one side but changed on the other is kept, with its secrets. A changed
+  password counts as a change of its host.
+- Address, port, protocol and serial settings move as one block: a password is never sent to a
+  server made of half of each side.
+- **An approved server key is never replaced nor removed** by a merge. A key from here is added only
+  for a server that has none there; a different key still blocks the connection.
+- A jump whose host is gone is never replaced by a direct connection: the connection is refused. If
+  two sides together make a loop, the jumps of the server are taken.
+- Never merged: plugin approvals and Docker access, master password, log folder, local shell.
+- **Old identifiers** (1, 2, 3…, before 0.4.2) are first replaced by random ones, so that two
+  machines cannot give the same number to two hosts. Secrets, jumps, buttons and Docker access
+  follow. The files are written in an order such that a power cut leaves every host with its own
+  secret.
+- Before that, `hosts.toml`, `vault.age` and `plugins.toml` are copied next to themselves
+  (`.bak`, dated). **The copy of the keychain still opens with the master password of that day**,
+  even if you change it later: delete it once everything works.
+- The keychain is written as format 2 while it holds set-aside values, so that an older version
+  refuses it instead of dropping them.
+
 ## Data copied from SSHRUST to Roselet (36b) — 2026-12-26, to be reviewed
 
 At the first start under the new name, the `sshrust` folders (hosts, encrypted vault,

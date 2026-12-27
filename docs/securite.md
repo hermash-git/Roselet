@@ -834,6 +834,36 @@ Tests : plugin (78) avec des réponses enregistrées, `docker_link` pour le POST
   le lecteur TOML en font des copies non effacées. Qui a le mot de passe maître et le fichier a les
   clés : préférez un agent SSH ou une clé matérielle pour les serveurs les plus sensibles.
 
+## Fusion pour la synchronisation (40) — 2026-12-27, à relire
+
+Aucun écran ne s’en sert encore et rien ne passe par le réseau : c’est le calcul que la
+synchronisation fera sur chaque machine, trousseau ouvert.
+
+- Trois versions sont comparées : cette machine, le serveur, et la dernière qu’ils avaient en commun.
+  Un changement fait d’un seul côté est pris. Si les deux côtés ont changé le même champ, le serveur
+  gagne et **la valeur d’ici est mise de côté dans le trousseau**, chiffrée, pour être reprise. Les
+  valeurs mises de côté restent sur cette machine.
+- Un élément supprimé d’un côté et modifié de l’autre est gardé, avec ses secrets. Un mot de passe
+  changé compte comme une modification de son hôte.
+- Adresse, port, protocole et réglages série vont d’un seul bloc : un mot de passe ne part jamais
+  vers un serveur fait d’une moitié de chaque côté.
+- **Une clé de serveur approuvée n’est jamais remplacée ni retirée** par une fusion. Celle d’ici
+  s’ajoute seulement pour un serveur qui n’en a aucune là-bas ; une clé différente bloque toujours
+  la connexion.
+- Un rebond dont l’hôte a disparu n’est jamais remplacé par une connexion directe : la connexion est
+  refusée. Si les deux côtés réunis font une boucle, les rebonds du serveur sont pris.
+- Jamais fusionnés : autorisations de plugins et accès Docker, mot de passe maître, dossier des
+  journaux, shell local.
+- **Les anciens identifiants** (1, 2, 3…, d’avant la 0.4.2) sont d’abord remplacés par des nombres au
+  hasard, pour que deux machines ne donnent pas le même numéro à deux hôtes. Secrets, rebonds,
+  boutons et accès Docker suivent. Les fichiers sont écrits dans un ordre tel qu’une coupure laisse
+  chaque hôte avec son propre secret.
+- Avant cela, `hosts.toml`, `vault.age` et `plugins.toml` sont copiés à côté d’eux-mêmes (`.bak`,
+  datés). **La copie du trousseau s’ouvre toujours avec le mot de passe maître de ce jour-là**, même
+  si vous le changez ensuite : supprimez-la une fois que tout marche.
+- Le trousseau est écrit au format 2 tant qu’il contient des valeurs mises de côté : une version plus
+  ancienne le refuse au lieu de les perdre.
+
 ## Données copiées de SSHRUST vers Roselet (36b) — 2026-12-26, à relire
 
 Au premier lancement sous le nouveau nom, les dossiers `sshrust` (hôtes, coffre chiffré,
