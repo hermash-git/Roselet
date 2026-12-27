@@ -120,7 +120,8 @@ renommage), droits **0600**. Sous Windows (`%APPDATA%\roselet\config\vault.age`)
 Unix n'existent pas : le fichier hérite des droits du profil utilisateur (l'utilisateur,
 SYSTEM et les administrateurs seulement), ce qui équivaut à 0600 ; il reste de toute façon
 chiffré. Même chose pour `hosts.toml`. Contenu déchiffré : TOML `version` + liste `host_id` / `secret`
-(mots de passe et passphrases uniquement ; les clés privées restent dans leurs fichiers).
+(mots de passe et passphrases), plus les clés SSH que vous choisissez d’y ranger (voir l’étape 39
+plus bas).
 Illisible dans un éditeur : vérifié par un test (ni secret, ni nom de champ, ni mot de passe
 maître dans les octets).
 
@@ -787,8 +788,8 @@ Tests : plugin (78) avec des réponses enregistrées, `docker_link` pour le POST
 - **Secrets du trousseau** : ils ne partent que si l’interrupteur est allumé ET que le mot de passe
   maître est retapé : une app laissée ouverte ne doit pas livrer tous les secrets. La saisie est
   revérifiée après le dialogue « enregistrer sous », car l’app a pu se verrouiller entre-temps.
-- **Jamais exportés** : les clés SSH privées (seulement le chemin du fichier de clé), le mot de
-  passe maître, les plugins avec leurs autorisations et leurs cases Docker, le dossier des
+- **Jamais exportés** : les fichiers de clé SSH (seulement leur chemin ; les clés rangées dans le
+  trousseau partent avec ses secrets, voir l’étape 39), le mot de passe maître, les plugins avec leurs autorisations et leurs cases Docker, le dossier des
   journaux, le shell local.
 - **Import** : 16 Mo au plus, aperçu avant toute écriture, copie de `hosts.toml` gardée à côté
   (`hosts.toml.<date>.bak`, sans aucun secret), rien n’est supprimé. Les éléments à petit
@@ -804,6 +805,34 @@ Tests : plugin (78) avec des réponses enregistrées, `docker_link` pour le POST
   commandes à la connexion et des clés approuvées : l’app le dit avant l’import. Avec « Prendre
   ceux du fichier », un hôte dont l’adresse change garde son mot de passe enregistré et ses cases
   Docker, comme quand on le modifie à la main (sa nouvelle clé de serveur reste à confirmer).
+
+## Clés SSH dans le trousseau (39) — 2026-12-27, à relire
+
+- Une clé s’ajoute depuis son fichier, page Trousseau. Le fichier est seulement lu, jamais modifié
+  ni supprimé : le garder ou l’effacer est votre choix.
+- **La clé est rangée sans sa passphrase**, demandée une fois et pas gardée : c’est le trousseau qui
+  protège la clé (age, mot de passe maître). Garder les deux côte à côte ne protégerait rien de
+  plus, et la passphrase sert peut-être ailleurs.
+- La clé privée n’est jamais affichée. La page montre son nom, son type, son empreinte et qui s’en
+  sert, et ne copie que la clé publique.
+- Se connecter demande un trousseau ouvert ; fermé, le mot de passe maître est demandé et la
+  connexion continue. Pas de reconnexion automatique tant qu’il est fermé. Une clé rangée est
+  vérifiée avant tout trafic réseau.
+- `hosts.toml` ne contient qu’un identifiant tiré au hasard (`stored-key`), jamais la clé.
+- Une clé utilisée par un hôte ou un dossier ne se supprime pas ; une liste d’hôtes illisible bloque
+  aussi la suppression, car on ne sait plus qui s’en sert.
+- **Versions plus anciennes** : le trousseau passe au format 2 tant qu’il contient une clé (format 1
+  sinon), et un hôte qui s’en sert a une méthode qu’elles ne connaissent pas. Elles refusent ces
+  fichiers au lieu de perdre les clés en réenregistrant.
+- **Export** : les clés ne partent qu’avec les secrets, donc avec le mot de passe maître. À l’import
+  la partie publique est recalculée depuis la clé privée : un fichier piégé pourrait sinon montrer
+  une autre clé publique, que vous copieriez sur vos serveurs. Une clé déjà là n’est jamais
+  remplacée.
+- Les clés RSA, d’un fichier ou du trousseau, sont maintenant signées en SHA-2 quand le serveur
+  l’annonce. Avant, elles l’étaient en SHA-1, qu’OpenSSH refuse depuis la version 8.8.
+- Limites : trousseau ouvert, les clés sont en clair en mémoire, comme les autres secrets ; russh et
+  le lecteur TOML en font des copies non effacées. Qui a le mot de passe maître et le fichier a les
+  clés : préférez un agent SSH ou une clé matérielle pour les serveurs les plus sensibles.
 
 ## Données copiées de SSHRUST vers Roselet (36b) — 2026-12-26, à relire
 

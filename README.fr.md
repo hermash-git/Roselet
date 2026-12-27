@@ -126,7 +126,7 @@ Sous Linux dans `~/.config/roselet/`, sous Windows dans `%APPDATA%\roselet\confi
 |---|---|
 | `hosts.toml` | Hôtes, snippets et tunnels (aucun secret) |
 | `known_hosts` | Clés d'hôtes approuvées dans Roselet (format OpenSSH) |
-| `vault.age` | Trousseau chiffré (mots de passe, passphrases), si créé |
+| `vault.age` | Trousseau chiffré (mots de passe, passphrases, clés SSH rangées), si créé |
 | `settings.toml` | Réglages |
 | `plugins.toml` | Plugins autorisés : empreinte du fichier, permissions, activé ou non ; dépôt et clé d’auteur des plugins installés depuis GitHub |
 

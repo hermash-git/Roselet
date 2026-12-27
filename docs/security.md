@@ -117,7 +117,7 @@ rename), permissions **0600**. On Windows (`%APPDATA%\roselet\config\vault.age`)
 not exist: the file inherits the user profile's permissions (the user, SYSTEM and
 administrators only), which is equivalent to 0600; it is encrypted anyway. Same for
 `hosts.toml`. Decrypted content: TOML `version` + list of `host_id` / `secret` (passwords and
-passphrases only; private keys stay in their own files). Unreadable in a text editor: checked
+passphrases), plus the SSH keys you chose to store (see step 39 below). Unreadable in a text editor: checked
 by a test (no secret, field name or master password in the bytes).
 
 ### In memory
@@ -761,7 +761,8 @@ Tests: plugin (78) with recorded answers, `docker_link` for the followed POST (1
 - **Keychain secrets** leave only if the switch is turned on AND the master password is typed
   again: an app left open must not give away every secret. The entries are checked again after
   the "save as" dialog, because the app may have locked meanwhile.
-- **Never exported**: SSH private keys (only the path of the key file is), master password,
+- **Never exported**: SSH key files (only their path is; keys stored in the keychain go with its
+  secrets, see step 39), master password,
   plugins with their approvals and Docker ticks, log folder, local shell.
 - **Import**: 16 MB at most, preview before any write, copy of `hosts.toml` kept next to it
   (`hosts.toml.<date>.bak`, no secret in it), nothing deleted. Items with small identifiers
@@ -775,6 +776,33 @@ Tests: plugin (78) with recorded answers, `docker_link` for the followed POST (1
   app says so before importing. With "Take the file's", a host whose address changes keeps its
   saved password and its Docker ticks, as when it is edited by hand (its new server key still has
   to be confirmed).
+
+## SSH keys in the keychain (39) — 2026-12-27, to be reviewed
+
+- A key is added from its file, on the Keychain page. The file is only read, never changed nor
+  deleted: keeping or removing it is up to you.
+- **The key is stored without its passphrase**, which is asked once and not kept: the keychain
+  protects the key (age, master password). Keeping both side by side would protect nothing more,
+  and the passphrase may be used elsewhere.
+- The private key is never shown. The page shows its name, type, fingerprint and users, and copies
+  the public key only.
+- Connecting needs an open keychain; if it is locked, the master password is asked and the
+  connection goes on. No automatic reconnection while it is locked. A stored key is parsed before
+  any network traffic.
+- `hosts.toml` holds only a random identifier (`stored-key`), never the key.
+- A key used by a host or a folder cannot be removed; an unreadable host list also blocks the
+  removal, since its users are then unknown.
+- **Older versions**: the keychain is written as format 2 while it holds at least one key (format 1
+  otherwise), and a host using one has a method older versions do not know. They refuse to open
+  these files instead of dropping the keys when saving.
+- **Export**: keys go only with the secrets, so only with the master password. On import the public
+  part is recomputed from the private key: a doctored file could otherwise show another public key,
+  which you would copy to your servers. A key already here is never replaced.
+- RSA keys, from a file or the keychain, are now signed with SHA-2 when the server announces it.
+  Before, they were signed with SHA-1, refused by OpenSSH since version 8.8.
+- Limits: while the keychain is open the keys are in memory in clear, like the other secrets; russh
+  and the TOML reader make copies that are not wiped. Whoever knows the master password and has the
+  file has the keys: prefer an SSH agent or a hardware key for the most sensitive servers.
 
 ## Data copied from SSHRUST to Roselet (36b) — 2026-12-26, to be reviewed
 

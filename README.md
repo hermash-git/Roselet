@@ -128,7 +128,7 @@ On Linux in `~/.config/roselet/`, on Windows in `%APPDATA%\roselet\config\`, on 
 |---|---|
 | `hosts.toml` | Hosts, snippets and tunnels (no secrets) |
 | `known_hosts` | Host keys approved in Roselet (OpenSSH format) |
-| `vault.age` | Encrypted keychain (passwords, passphrases), if created |
+| `vault.age` | Encrypted keychain (passwords, passphrases, stored SSH keys), if created |
 | `settings.toml` | Settings |
 | `plugins.toml` | Plugins you allowed: file hash, permissions, on/off; repository and author key of plugins installed from GitHub |
 

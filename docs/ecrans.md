@@ -71,14 +71,16 @@ Objectif : écran principal, utilisé le plus souvent.
 - [v0.3] Terminal : afficher ou masquer la barre de boutons.
 - [v0.3] Journaux : avertissement, interrupteur « Journaliser toutes les sessions », dossier (Choisir…, Par défaut), modèle de nom avec un exemple, horodatage, nouveau fichier après 10 / 50 / 100 / 500 Mo.
 - [v0.4] Plugins : avertissement (un plugin est le programme de quelqu’un d’autre, isolé, qui ne voit aucun secret), dossier des plugins avec « Actualiser », une carte par plugin (nom, version, auteur, description, pastille « Plugin non officiel », statut : à autoriser, modifié, demande de nouvelles permissions, désactivé, arrêté, actif), accord en ligne avec un encadré rouge « non officiel » et un interrupteur par permission, interrupteur « Activé », révocation par permission, « Retirer l’autorisation » ; dossiers refusés listés avec leur raison.
-- [v0.6] Import et export : export = mot de passe du fichier deux fois, interrupteur « Ajouter les secrets du trousseau » (éteint par défaut, seulement trousseau ouvert, demande le mot de passe maître), « Exporter… » ; import = « Choisir un fichier… », son mot de passe, puis un aperçu (hôtes, réglages de dossier, snippets : à ajouter / identiques / différents ; clés de serveur ; secrets), « Garder les miens / Prendre ceux du fichier » si quelque chose diffère, « Importer aussi les réglages » (allumé par défaut seulement si la liste est vide), « Importer » ou « Annuler ». Tout ce qui est saisi ou ouvert est effacé au verrouillage et quand on ouvre une autre section.
+- [v0.6] Import et export : export = mot de passe du fichier deux fois, interrupteur « Ajouter les secrets et les clés SSH du trousseau » (éteint par défaut, seulement trousseau ouvert, demande le mot de passe maître), « Exporter… » ; import = « Choisir un fichier… », son mot de passe, puis un aperçu (hôtes, réglages de dossier, snippets : à ajouter / identiques / différents ; clés de serveur ; secrets), « Garder les miens / Prendre ceux du fichier » si quelque chose diffère, « Importer aussi les réglages » (allumé par défaut seulement si la liste est vide), « Importer » ou « Annuler ». Tout ce qui est saisi ou ouvert est effacé au verrouillage et quand on ouvre une autre section.
 - [final] : couleur d'accent, raccourcis personnalisables, comportement à la fermeture.
 - Présentation : page avec sections à gauche.
 
-## 6. Gestionnaire de clés SSH [final]
+## 6. Gestionnaire de clés SSH
 
-- Liste : nom, type (Ed25519, RSA), empreinte, date.
-- Actions : générer, importer, supprimer, copier la clé publique.
+- [v0.6] Carte « Clés SSH » de la page Trousseau (trousseau ouvert) : nom, type, empreinte, hôtes et dossiers qui s’en servent ; « Ajouter une clé… » (fichier, nom, passphrase si la clé en a une), « Copier la clé publique », « Supprimer » (éteint tant qu’un hôte ou un dossier s’en sert, demande confirmation).
+- [v0.6] Formulaires d’hôte et de dossier, Clé SSH : liste « Origine de la clé » = « Un fichier de clé » ou une clé rangée ; trousseau fermé, un lien l’ouvre.
+- [v0.6] Connexion avec une clé rangée, trousseau fermé : l’écran de verrouillage dit quel hôte la demande, puis la connexion continue ; « Continuer sans le trousseau » l’annule.
+- [final] Générer une clé.
 
 ## 7. Explorateur SFTP [final]
 
