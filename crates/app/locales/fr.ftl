@@ -134,7 +134,7 @@ vault-unlock = Déverrouiller
 vault-unlocking = Déverrouillage…
 vault-lock-prompt = Saisissez votre mot de passe maître pour continuer.
 vault-skip = Continuer sans le trousseau
-vault-local-only = Vos secrets sont chiffrés localement (age, scrypt). Rien ne quitte cet appareil.
+vault-local-only = Vos secrets sont chiffrés sur cet appareil (age, scrypt).
 common-ok = Valider
 common-delete = Supprimer
 # Texte cité (nom d'hôte, de fichier…).
@@ -1178,3 +1178,95 @@ transfer-missing-keys =
 
 # Synchronisation (étape 40)
 sync-backup-failed = Rien n'a changé : la copie de vos fichiers a échoué ({ $error }).
+settings-section-sync = Synchronisation
+sync-hint = Retrouvez vos hôtes, snippets, réglages et secrets sur toutes vos machines, par votre propre serveur roselet-sync. Le fichier est chiffré ici : le serveur ne peut pas le lire.
+sync-needs-keychain = La synchronisation range ses accès dans le trousseau : créez-le d'abord.
+sync-keychain-closed = Ouvrez le trousseau pour synchroniser : vos secrets en font partie.
+sync-url = Adresse du serveur (https://…)
+sync-token = Jeton de cette machine
+sync-token-hint = Le jeton est affiché une seule fois par la commande « roselet-sync add » du serveur. Il en faut un par machine.
+sync-connect = Se connecter
+sync-waiting = Un instant…
+sync-bad-url = Cette adresse n'est pas valide. Exemple : https://jarvis.exemple.ts.net
+sync-not-encrypted = L'adresse doit commencer par https:// : en http, votre jeton passerait en clair sur le réseau.
+sync-no-token = Collez le jeton de cette machine.
+sync-code = Code de synchronisation
+sync-new-code = Ce serveur est vide : cette machine est la première. Voici votre code de synchronisation, à saisir sur chacune de vos autres machines.
+sync-code-warning = Gardez ce code en lieu sûr, ailleurs que sur le serveur. Si vous perdez à la fois ce code et toutes vos machines, personne ne pourra relire le fichier.
+sync-code-kept = J'ai gardé ce code
+sync-copy = Copier
+sync-start = Synchroniser cette machine
+sync-ask-code = Une autre machine synchronise déjà avec ce serveur. Saisissez son code : vous le retrouvez là-bas dans Réglages › Synchronisation.
+sync-check-code = Continuer
+sync-bad-code = Ce code est incomplet ou contient une faute de frappe.
+sync-preview = Voici ce que la première synchronisation va faire. Rien n'est supprimé.
+sync-counts = { $here } à ajouter ici · { $there } à envoyer · { $both } en commun
+sync-preview-aside =
+    { $count ->
+        [one] { $count } élément est différent des deux côtés : la version du serveur est prise, la vôtre est mise de côté et peut être reprise.
+       *[other] { $count } éléments sont différents des deux côtés : la version du serveur est prise, les vôtres sont mises de côté et peuvent être reprises.
+    }
+sync-preview-renumber = Vos hôtes les plus anciens reçoivent un nouvel identifiant : fermez d'abord vos sessions et tunnels. La fenêtre peut se figer deux secondes.
+sync-preview-copies = Votre liste d'hôtes et votre trousseau sont copiés avant, à côté des originaux (.bak).
+sync-close-sessions = Fermez d'abord vos sessions, transferts et tunnels, puis recommencez.
+sync-linked = Cette machine est reliée au serveur.
+sync-state-running = Synchronisation en cours…
+sync-state-ok = À jour. Les changements partent tout seuls, trousseau ouvert.
+sync-state-never = Pas encore synchronisé depuis l'ouverture de Roselet.
+sync-state-retry = En attente, nouvel essai automatique : { $error }
+sync-state-stopped = Arrêtée : { $error }
+sync-last = Dernière synchronisation : { $when }
+sync-now = Synchroniser maintenant
+sync-stopped = Synchronisation arrêtée : { $error }
+sync-not-saved = Le trousseau n'a pas pu être enregistré : rien n'est perdu, un nouvel essai suivra.
+sync-code-hint = À saisir sur une nouvelle machine. Retapez votre mot de passe maître pour l'afficher.
+sync-show-code = Afficher le code
+sync-stop = Ne plus synchroniser cette machine
+sync-stop-warning = Vos hôtes et vos secrets restent ici et sur vos autres machines. Pensez à révoquer le jeton de cette machine sur le serveur, avec « roselet-sync revoke ».
+sync-stopped-here = Cette machine n'est plus synchronisée.
+sync-versions = Versions précédentes
+sync-versions-hint = Le serveur garde les 20 dernières. Revenir à l'une d'elles s'applique à toutes vos machines ; la version actuelle reste dans la liste.
+sync-versions-show = Voir les versions
+sync-version = N° { $number } · { $when } · envoyée par { $machine }
+sync-version-current = Version actuelle
+sync-revert = Revenir à celle-ci
+sync-revert-confirm = Confirmer pour toutes mes machines
+sync-reverted = L'ancienne version est redevenue la plus récente.
+sync-aside =
+    { $count ->
+        [one] Valeur mise de côté (1)
+       *[other] Valeurs mises de côté ({ $count })
+    }
+sync-aside-hint = Deux machines ont changé la même chose : la première arrivée au serveur a été gardée. Voici vos valeurs, gardées dans ce trousseau seulement.
+sync-aside-notice =
+    { $count ->
+        [one] Une autre machine avait changé la même chose : votre valeur est mise de côté dans Réglages › Synchronisation.
+       *[other] Une autre machine avait changé les mêmes choses : { $count } de vos valeurs sont mises de côté dans Réglages › Synchronisation.
+    }
+sync-aside-take = Reprendre
+sync-aside-drop = Effacer
+sync-aside-taken = Valeur reprise : elle partira vers vos autres machines.
+sync-aside-gone = « { $name } » n'existe plus : cette valeur ne peut pas être reprise.
+sync-aside-unreadable = Cette valeur ne peut plus être reprise : elle ne correspond plus au format actuel.
+sync-aside-empty = (vide)
+sync-kind-host = Hôte « { $name } »
+sync-kind-folder = Dossier « { $name } »
+sync-kind-snippet = Snippet « { $name } »
+sync-kind-host-secret = Secret de connexion de « { $name } »
+sync-kind-action-secret = Secret d'action ou mot de passe de « { $name } »
+sync-kind-ssh-key = Clé SSH « { $name } »
+sync-kind-settings = Réglages
+err-sync-unreachable = serveur injoignable ({ $error })
+err-sync-refused = le serveur refuse le jeton de cette machine : il est faux ou a été révoqué.
+err-sync-busy = le serveur est occupé.
+err-sync-too-big = vos données dépassent la taille permise (16 Mo).
+err-sync-not-roselet = cette adresse répond, mais ce n'est pas un serveur roselet-sync.
+err-sync-failed = le serveur a un problème (code { $code }).
+err-sync-wrong-code = ce fichier a été fait avec un autre code de synchronisation.
+err-sync-damaged = le fichier du serveur est abîmé ou a été modifié ({ $error }). Rien n'a changé ici.
+err-sync-newer = une autre machine utilise une version plus récente de Roselet : mettez celle-ci à jour.
+err-sync-went-back = le serveur propose la version { $found } alors que cette machine a déjà vu la { $seen }. Si vous avez restauré ou remplacé le serveur, arrêtez la synchronisation ici, puis reliez de nouveau cette machine.
+err-sync-wrong-number = le serveur annonce la version { $announced }, mais le fichier est la version { $inside }. Rien n'a changé ici.
+err-sync-version-gone = le serveur ne garde plus cette version.
+err-sync-not-unique = un hôte a encore un ancien identifiant (fichier restauré ?). Arrêtez la synchronisation ici, puis reliez de nouveau cette machine.
+err-sync-crowded = d'autres machines envoient en même temps.

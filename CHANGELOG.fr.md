@@ -10,6 +10,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 - **Export et import chiffrés** (Réglages › Import et export) : un fichier `.roselet` protégé par un mot de passe, avec les hôtes, dossiers, snippets, tunnels, clés de serveur approuvées et réglages, à ouvrir sur une autre machine. Les secrets du trousseau n’y sont ajoutés que si vous le demandez et retapez le mot de passe maître. L’import montre d’abord ce qui va changer, ne supprime jamais rien et garde une copie de la liste d’avant.
 - **Clés SSH dans le trousseau** (page Trousseau) : rangez une clé une fois, choisissez-la dans plusieurs hôtes ou dossiers, et emportez-la dans un export avec les secrets. Le fichier de clé n’est pas modifié. Dès qu’une clé est rangée, les versions d’avant refusent d’ouvrir le trousseau : elles ne peuvent donc pas la perdre.
+- **Synchronisation entre vos machines** (Réglages › Synchronisation), par votre propre serveur [roselet-sync](https://github.com/hermash-git/roselet-sync), qui ne garde qu’un fichier chiffré qu’il ne peut pas lire. Hôtes, dossiers, snippets, tunnels, réglages, secrets et clés SSH rangées suivent tout seuls, trousseau ouvert. Si deux machines changent la même chose, l’autre valeur est mise de côté et peut être reprise ; les 20 dernières versions peuvent être rétablies.
 
 ### Corrigé
 

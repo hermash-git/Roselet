@@ -836,8 +836,8 @@ Tests : plugin (78) avec des réponses enregistrées, `docker_link` pour le POST
 
 ## Fusion pour la synchronisation (40) — 2026-12-27, à relire
 
-Aucun écran ne s’en sert encore et rien ne passe par le réseau : c’est le calcul que la
-synchronisation fera sur chaque machine, trousseau ouvert.
+C’est le calcul que la synchronisation (42) fait sur chaque machine, trousseau ouvert. La partie
+réseau est dans la section suivante.
 
 - Trois versions sont comparées : cette machine, le serveur, et la dernière qu’ils avaient en commun.
   Un changement fait d’un seul côté est pris. Si les deux côtés ont changé le même champ, le serveur
@@ -863,6 +863,64 @@ synchronisation fera sur chaque machine, trousseau ouvert.
   si vous le changez ensuite : supprimez-la une fois que tout marche.
 - Le trousseau est écrit au format 2 tant qu’il contient des valeurs mises de côté : une version plus
   ancienne le refuse au lieu de les perdre.
+
+## Synchronisation (42) — 2026-12-28, à relire
+
+Éteinte tant qu’aucun serveur n’est donné dans Réglages › Synchronisation. Le serveur est
+[roselet-sync](https://github.com/hermash-git/roselet-sync), hébergé par l’utilisateur ou par
+quelqu’un d’autre.
+
+### Ce que le serveur ne peut pas faire
+
+- **Il ne peut pas lire le fichier.** Celui-ci est scellé ici avec age, par un **code de
+  synchronisation** tiré au hasard sur la première machine (128 bits, plus deux caractères de
+  contrôle qui repèrent une faute de frappe). Le code ne va jamais au serveur. Sans lui, le fichier
+  est perdu : personne ne peut le récupérer.
+- **Il ne peut pas fabriquer un faux fichier** : le code est un secret partagé, pas une clé publique.
+  Un fichier scellé autrement est refusé, de même qu’un fichier au coût scrypt trop élevé pour venir
+  de Roselet.
+- **Il ne peut pas revenir en arrière sans que cela se voie.** Le numéro de version est aussi écrit
+  dans le fichier scellé. Un numéro qui ne correspond pas, ou plus ancien que le dernier vu ici,
+  arrête la synchronisation avec un message ; rien n’est appliqué.
+
+### Ce qui reste possible
+
+- Le serveur, ou qui en prend le contrôle, peut supprimer le fichier, retenir la dernière version, ou
+  montrer des histoires différentes à des machines différentes tant qu’elles ne comparent pas leurs
+  versions. Il connaît le nom des machines, les dates et la taille du fichier.
+- **Une machine qui a le code et un jeton peut tout lire et tout changer**, comme vous. Si elle est
+  perdue, révoquez son jeton sur le serveur et changez les mots de passe importants. Le code lui-même
+  ne peut pas encore être changé : pour en avoir un nouveau, arrêtez la synchronisation partout et
+  recommencez avec un espace vide sur le serveur.
+- Une clé de serveur remplacée sur une machine ne l’est pas sur les autres : chacune montre sa propre
+  alerte et demande.
+
+### Connexion
+
+- HTTPS seulement. `http` n’est accepté que vers cette machine (`localhost`, `127.0.0.1`), et alors
+  jamais par un proxy. Les redirections ne sont pas suivies, pour que le jeton n’aille nulle part
+  ailleurs. Une adresse qui contient un mot de passe est refusée.
+- Un jeton par machine. Le jeton et le code sont gardés dans le trousseau, jamais dans un fichier en
+  clair. Réafficher le code demande le mot de passe maître.
+- Les réponses sont bornées (16 Mo pour le fichier, 256 Ko pour la liste) et vérifiées avant usage.
+
+### Sur cette machine
+
+- **Jamais trousseau verrouillé** : un fichier envoyé sans ses secrets passerait pour leur
+  suppression à tous. Le verrouillage abandonne la demande en cours.
+- La première synchronisation d’une machine montre ce qu’elle va faire avant d’écrire quoi que ce
+  soit, et copie d’abord `hosts.toml` et `vault.age` (`.bak`, même avertissement qu’en section 40).
+- Ordre d’écriture : trousseau (avec les valeurs mises de côté), liste d’hôtes, réglages, clés de
+  serveur, et en dernier `sync.age`, la dernière version commune, scellée avec le même code. Une
+  coupure entre deux fait seulement refaire la même fusion.
+- Les sessions ouvertes ne sont pas touchées. Un résultat attend tant qu’un formulaire est ouvert.
+- Revenir à une ancienne version l’envoie comme une **nouvelle** version, pour toutes les machines ;
+  celle qu’elle remplace reste dans la liste (le serveur en garde 20). Arrêter la synchronisation se
+  confirme : rien n’est supprimé ici ni sur le serveur, et `sync.age` est retiré.
+- Une version de Roselet trop ancienne pour connaître le format du fichier s’arrête et n’envoie rien
+  par-dessus.
+- Jamais envoyés : ce que liste la section 40, les copies `.bak`, les valeurs mises de côté, la police
+  du terminal, et les clés privées qui ne sont pas rangées dans le trousseau.
 
 ## Données copiées de SSHRUST vers Roselet (36b) — 2026-12-26, à relire
 

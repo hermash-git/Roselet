@@ -28,6 +28,7 @@ pub enum Section {
     Logging,
     Security,
     Transfer,
+    Sync,
     Updates,
     Plugins,
 }
@@ -80,6 +81,7 @@ pub struct SettingsPage {
     /// Règle de surlignage en cours de saisie.
     pub rule_draft: RuleDraft,
     pub transfer: TransferPage,
+    pub sync: crate::sync_app::SyncPage,
 }
 
 /// Raccourcis affichés dans les réglages (ceux que l'application gère vraiment).
@@ -159,6 +161,9 @@ impl App {
                 if let Some(page) = &mut self.settings_page {
                     if section != Section::Transfer {
                         page.transfer = TransferPage::default();
+                    }
+                    if section != Section::Sync {
+                        page.sync = Default::default();
                     }
                     page.section = section;
                 }
@@ -353,6 +358,7 @@ impl App {
             item(t!("settings-section-logging"), Section::Logging),
             item(t!("settings-section-security"), Section::Security),
             item(t!("settings-section-transfer"), Section::Transfer),
+            item(t!("settings-section-sync"), Section::Sync),
             item(t!("settings-section-updates"), Section::Updates),
             item(t!("settings-section-plugins"), Section::Plugins),
         ]
@@ -366,6 +372,7 @@ impl App {
             Section::Logging => self.logging_section(),
             Section::Security => self.security_section(page),
             Section::Transfer => self.transfer_section(&page.transfer),
+            Section::Sync => self.sync_section(&page.sync),
             Section::Updates => self.updates_section(),
             Section::Plugins => self.plugins_settings_link(),
         };

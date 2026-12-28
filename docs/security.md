@@ -806,8 +806,8 @@ Tests: plugin (78) with recorded answers, `docker_link` for the followed POST (1
 
 ## Merging for synchronisation (40) — 2026-12-27, to be reviewed
 
-No screen uses this yet, and nothing goes over the network: it is the calculation that the
-synchronisation will run on each machine, with the keychain open.
+The calculation that the synchronisation (42) runs on each machine, with the keychain open. The
+network part is in the next section.
 
 - Three versions are compared: this machine, the server, and the last one they shared. A change made
   on one side is taken. If both sides changed the same field, the server wins and **the value from
@@ -831,6 +831,60 @@ synchronisation will run on each machine, with the keychain open.
   even if you change it later: delete it once everything works.
 - The keychain is written as format 2 while it holds set-aside values, so that an older version
   refuses it instead of dropping them.
+
+## Synchronisation (42) — 2026-12-28, to be reviewed
+
+Off until a server is given in Settings › Sync. The server is
+[roselet-sync](https://github.com/hermash-git/roselet-sync), run by the user or by someone else.
+
+### What the server cannot do
+
+- **It cannot read the file.** The file is sealed here with age, by a **synchronisation code** made
+  at random on the first machine (128 bits, plus two check characters that catch a typing error).
+  The code never goes to the server. Without it, the file is lost: nobody can recover it.
+- **It cannot make a false file**: the code is a shared secret, not a public key. A file sealed with
+  something else is refused, and so is one whose scrypt cost is too high to be from Roselet.
+- **It cannot go back in time unnoticed.** The version number is also written inside the sealed
+  file. A number that does not match, or older than the last one seen here, stops the
+  synchronisation with a message; nothing is applied.
+
+### What stays possible
+
+- The server, or whoever takes it over, can delete the file, keep back the newest version, or show
+  different histories to different machines until they compare their versions. It knows the names of
+  the machines, the dates and the size of the file.
+- **A machine that has the code and a token can read and change everything**, like you. If it is
+  lost, revoke its token on the server and change the passwords that matter. The code itself cannot
+  be changed yet: to have a new one, stop synchronising everywhere and start again with an empty
+  space on the server.
+- A server key replaced on one machine is not replaced on the others: each one shows its own
+  warning and asks.
+
+### Connection
+
+- HTTPS only. Plain `http` is accepted for this machine alone (`localhost`, `127.0.0.1`), and then
+  never through a proxy. Redirections are not followed, so that the token goes nowhere else. An
+  address holding a password is refused.
+- One token per machine. The token and the code are kept in the keychain, never in a plain file.
+  Showing the code again asks for the master password.
+- Answers are bounded (16 MB for the file, 256 KB for the list) and checked before use.
+
+### On this machine
+
+- **Never with the keychain locked**: a file sent without its secrets would look like a deletion of
+  all of them. Locking drops the request in progress.
+- The first synchronisation of a machine shows what it will do before writing anything, and copies
+  `hosts.toml` and `vault.age` first (`.bak`, same warning as in section 40).
+- Writing order: keychain (with the values set aside), host list, settings, server keys, and last
+  `sync.age`, the last common version, sealed with the same code. A power cut in between only makes
+  the same merge happen again.
+- Open sessions are not touched. A result waits while a form is open.
+- Going back to an older version sends it as a **new** version, for every machine; the one it
+  replaces stays in the list (the server keeps 20). Synchronising stops with a confirmation: nothing
+  is deleted here nor on the server, and `sync.age` is removed.
+- A version of Roselet too old to know the format of the file stops, and sends nothing over it.
+- Never sent: what section 40 lists, the copies `.bak`, the values set aside, the terminal font, and
+  private keys that are not stored in the keychain.
 
 ## Data copied from SSHRUST to Roselet (36b) — 2026-12-26, to be reviewed
 

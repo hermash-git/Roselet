@@ -300,6 +300,13 @@ struct Preview {
     report: MergeReport,
 }
 
+impl TransferPage {
+    /// Un aperçu attend une réponse.
+    pub(crate) fn has_preview(&self) -> bool {
+        self.import.as_ref().is_some_and(|i| i.preview.is_some())
+    }
+}
+
 /// Ajoute l'extension si le dialogue ne l'a pas fait, sauf si cela viserait un autre fichier
 /// existant (l'utilisateur n'a pas confirmé son remplacement).
 fn with_extension(path: PathBuf) -> PathBuf {
@@ -741,7 +748,7 @@ impl App {
     }
 
     /// Réglages du fichier, sauf ceux propres à cette machine, appliqués sans redémarrer.
-    fn apply_settings(&mut self, imported: Settings) -> Task<Message> {
+    pub(crate) fn apply_settings(&mut self, imported: Settings) -> Task<Message> {
         self.settings = imported.keeping_local(&self.settings);
         crate::i18n::set(self.settings.language.resolve());
         self.auto_lock_after = crate::locking::auto_lock_after(self.settings.auto_lock());
@@ -974,18 +981,18 @@ impl App {
 const IMPORT_INPUT: &str = "transfer-import-password";
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use roselet_core::{Host, HostStore, KnownHosts, Snippet};
     use roselet_vault::Vault;
     use roselet_vault::secrecy::SecretString;
 
-    const MASTER: &str = "maitre-de-test";
+    pub(crate) const MASTER: &str = "maitre-de-test";
     const PASSWORD: &str = "mot de passe du fichier";
     const KEY: &str =
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJdD7y3aLq454yWBdwLWbieU1ebz9/cu7/QEXn9OIeZJ";
 
-    fn host(id: u64, name: &str, address: &str) -> Host {
+    pub(crate) fn host(id: u64, name: &str, address: &str) -> Host {
         Host {
             id,
             name: name.into(),
@@ -1004,7 +1011,7 @@ mod tests {
     }
 
     /// Une machine : ses fichiers, sa liste, son trousseau ouvert (`secrets` par hôte).
-    fn machine(hosts: Vec<Host>, secrets: &[(u64, &str)]) -> App {
+    pub(crate) fn machine(hosts: Vec<Host>, secrets: &[(u64, &str)]) -> App {
         let root = crate::plugins::tests::temp_dir();
         let paths = crate::storage::Paths {
             hosts_file: root.join("hosts.toml"),

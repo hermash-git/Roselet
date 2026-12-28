@@ -216,6 +216,7 @@ pub struct App {
     /// Page Trousseau : clé SSH en cours d'ajout ou de suppression.
     pub(crate) ssh_keys: crate::ssh_keys::KeysPage,
     pub(crate) save_queue: SaveQueue,
+    pub(crate) sync: crate::sync_app::SyncState,
     /// Dernière activité (touche, clic, molette) et délai de verrouillage automatique.
     pub(crate) last_activity: Instant,
     closing: Vec<Closing>,
@@ -260,6 +261,7 @@ pub enum Message {
     Update(crate::update_view::UpdateMsg),
     Settings(SettingsMsg),
     SshKey(crate::ssh_keys::KeyMsg),
+    Sync(crate::sync_app::SyncMsg),
     Plugin(crate::plugins::PluginMsg),
     /// Connexion Docker d'un hôte (plugins).
     Docker((u64, crate::docker_link::DockerEvent)),
@@ -454,6 +456,7 @@ impl App {
             after_unlock: None,
             ssh_keys: Default::default(),
             save_queue: SaveQueue::default(),
+            sync: Default::default(),
             last_activity: Instant::now(),
             closing: Vec::new(),
             sftp_tabs: Vec::new(),
@@ -712,10 +715,16 @@ impl App {
     }
 
     /// Enregistre la liste d'hôtes ; renvoie l'erreur lisible en cas d'échec.
+    /// Des sessions fermées se déconnectent encore.
+    pub(crate) fn is_closing(&self) -> bool {
+        !self.closing.is_empty()
+    }
+
     pub(crate) fn save_store(&mut self) -> Result<(), String> {
         match &self.store {
             Ok(store) => {
                 store.save().map_err(|e| errors::store(&e))?;
+                self.sync.touch();
                 self.refresh_plugin_hosts();
                 Ok(())
             }
@@ -1320,6 +1329,7 @@ impl App {
             }
             Message::LinkFailed(why) => self.error(why),
             Message::Tunnels(message) => return self.tunnels_update(message),
+            Message::Sync(message) => return self.sync_update(message),
             Message::Snippets(message) => return self.snippets_update(message),
             Message::Palette(message) => return self.palette_update(message),
             Message::ClosePalette => self.palette = None,
@@ -2214,6 +2224,7 @@ impl App {
 
     /// Enregistre les réglages (erreur affichée en bandeau, jamais bloquante).
     pub(crate) fn save_settings(&mut self) {
+        self.sync.touch();
         if let Some(path) = &self.settings_path
             && let Err(e) = self.settings.save(path)
         {
@@ -2932,6 +2943,10 @@ impl App {
         {
             subscriptions.push(iced::event::listen_with(locking::activity));
             subscriptions.push(time::every(locking::check_interval(after)).map(Message::LockTick));
+        }
+        if self.wants_sync_tick() {
+            let tick = |now| Message::Sync(crate::sync_app::SyncMsg::Tick(now));
+            subscriptions.push(time::every(crate::sync_app::TICK).map(tick));
         }
         // Délais des actions à la connexion, tant qu'une chaîne attend un texte.
         if self.tabs.iter().any(|tab| tab.logon.is_some()) {

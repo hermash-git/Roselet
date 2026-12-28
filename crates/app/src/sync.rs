@@ -5,11 +5,13 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use roselet_core::{
-    HostAuth, HostData, HostStore, Item, LostFields, NewIds, NotUnique, Touched, Zeroizing,
+    Folder, HostAuth, HostData, HostStore, Item, LostFields, NewIds, NotUnique, Touched, Zeroizing,
     lost_values, merge_fields, merge_lists, merge_values,
 };
 use roselet_plugin::Approvals;
 use roselet_vault::{Aside, SaveJob, SshKey, Vault};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use toml::{Table, Value};
 
 use crate::settings::Settings;
@@ -330,6 +332,113 @@ pub fn adopt(
     store.adopt(bundle.list.clone());
     Ok(job)
 }
+
+/// Champs d'une valeur mise de côté (voir [`fields_text`]).
+fn lost_fields(value: &str) -> Option<LostFields> {
+    let mut table: Table = value.parse().ok()?;
+    let cleared = table.remove("cleared")?.try_into().ok()?;
+    let values = table.remove("values")?.try_into().ok()?;
+    Some(LostFields { values, cleared })
+}
+
+/// `current` avec les champs mis de côté ; `None` si le résultat n'a pas de sens.
+pub(crate) fn restore<T: Serialize + DeserializeOwned>(current: &T, value: &str) -> Option<T> {
+    let lost = lost_fields(value)?;
+    let mut table = Table::try_from(current).ok()?;
+    for field in &lost.cleared {
+        table.remove(field);
+    }
+    table.extend(lost.values);
+    table.try_into().ok()
+}
+
+/// Remet une valeur mise de côté en place, en mémoire. Vrai si elle est dans le trousseau,
+/// faux si elle est dans la liste d'hôtes.
+pub(crate) fn put_back(
+    aside: &Aside,
+    store: &mut HostStore,
+    vault: &mut Vault,
+) -> Result<bool, String> {
+    let gone = || t!("sync-aside-gone", name = aside.name.as_str());
+    let unreadable = || t!("sync-aside-unreadable");
+    let id = || aside.item.parse::<u64>().map_err(|_| unreadable());
+    let vault_error = |e| errors::vault(&e);
+    match aside.kind.as_str() {
+        "host" => {
+            let host = store.raw(id()?).ok_or_else(gone)?;
+            let host = restore(host, &aside.value).ok_or_else(unreadable)?;
+            store.upsert(host);
+            return Ok(false);
+        }
+        "snippet" => {
+            let id = id()?;
+            let found = store.snippets().iter().find(|s| s.id == id);
+            let found = restore(found.ok_or_else(gone)?, &aside.value);
+            store.upsert_snippet(found.ok_or_else(unreadable)?);
+            return Ok(false);
+        }
+        "folder" => {
+            let folder = store.folder(&aside.item).cloned().unwrap_or(Folder {
+                path: aside.item.clone(),
+                ..Folder::default()
+            });
+            store.set_folder(restore(&folder, &aside.value).ok_or_else(unreadable)?);
+            return Ok(false);
+        }
+        "host-secret" => {
+            let id = id()?;
+            store.raw(id).ok_or_else(gone)?;
+            let _ = vault.set(id, aside.value.clone()).map_err(vault_error)?;
+        }
+        "action-secret" => {
+            let id = id()?;
+            if !store.secret_ids().contains(&id) {
+                return Err(gone());
+            }
+            let _ = vault
+                .set_action(id, aside.value.clone())
+                .map_err(vault_error)?;
+        }
+        "ssh-key" => {
+            let key = roselet_core::read_stored_key(&aside.value).map_err(|_| unreadable())?;
+            let key = SshKey {
+                name: aside.name.clone(),
+                public: key.public,
+                private: key.private,
+            };
+            let _ = vault.set_ssh_key(id()?, key).map_err(vault_error)?;
+        }
+        _ => return Err(unreadable()),
+    }
+    Ok(true)
+}
+
+/// Champs à montrer : nom et valeur, `None` pour un champ vidé. Rien pour un secret.
+pub(crate) fn describe(aside: &Aside) -> Vec<(String, Option<String>)> {
+    if !matches!(
+        aside.kind.as_str(),
+        "host" | "folder" | "snippet" | "settings"
+    ) {
+        return Vec::new();
+    }
+    let Some(lost) = lost_fields(&aside.value) else {
+        return Vec::new();
+    };
+    let shown = |value: Value| {
+        let text = match value {
+            Value::String(text) => text,
+            value => value.to_string(),
+        };
+        let line: String = text.chars().take(MAX_SHOWN).collect();
+        line.replace(['\r', '\n'], " ")
+    };
+    let values = lost.values.into_iter().map(|(k, v)| (k, Some(shown(v))));
+    let cleared = lost.cleared.into_iter().map(|field| (field, None));
+    values.chain(cleared).collect()
+}
+
+/// Longueur d'une valeur montrée dans la liste.
+const MAX_SHOWN: usize = 120;
 
 #[cfg(test)]
 pub(crate) mod tests {

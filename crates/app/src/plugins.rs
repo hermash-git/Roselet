@@ -450,6 +450,15 @@ impl PluginsState {
         }
     }
 
+    /// Identifiants d'hôtes remplacés : plugins relancés avec leurs nouveaux hôtes permis.
+    pub(crate) fn replace_approvals(&mut self, approvals: Approvals) {
+        self.approvals = Ok(approvals);
+        for index in 0..self.entries.len() {
+            self.refresh(index);
+            self.restart(index);
+        }
+    }
+
     /// Hôte supprimé : retiré des accès Docker ; les plugins concernés sont relancés (leurs
     /// hôtes permis sont donnés au démarrage).
     pub(crate) fn forget_docker_host(&mut self, host: u64) -> std::io::Result<()> {

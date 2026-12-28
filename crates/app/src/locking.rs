@@ -153,6 +153,10 @@ pub struct SaveQueue {
 }
 
 impl SaveQueue {
+    pub fn busy(&self) -> bool {
+        self.saving
+    }
+
     /// Vrai s'il faut lancer une écriture maintenant.
     pub fn request(&mut self) -> bool {
         if self.saving {
@@ -370,6 +374,7 @@ impl App {
     }
 
     pub(crate) fn request_vault_save(&mut self) -> Task<Message> {
+        self.sync.touch();
         if !self.save_queue.request() {
             return Task::none();
         }
@@ -403,11 +408,13 @@ impl App {
         self.remembered_actions.clear();
         self.remembered_sudo.clear();
         self.after_unlock = None;
+        self.sync.abandon();
         self.ssh_keys = Default::default();
         self.refresh_form_inherited();
         // Mots de passe saisis et fichier ouvert dans Réglages › Import et export.
         if let Some(page) = &mut self.settings_page {
             page.transfer = Default::default();
+            page.sync = Default::default();
         }
         // Une invite de secret d'action fermée par le verrouillage arrête sa chaîne.
         if let Some(Modal::Secret(SecretPrompt {
@@ -472,7 +479,8 @@ impl App {
                     self.last_activity = Instant::now();
                     self.refresh_form_inherited();
                     let forgotten = self.forget_pending_secrets();
-                    return Task::batch([forgotten, self.resume_after_unlock()]);
+                    let sync = self.start_sync();
+                    return Task::batch([forgotten, self.resume_after_unlock(), sync]);
                 }
             }
             VaultMessage::Unlocked(Err(error)) => {
@@ -541,6 +549,7 @@ impl App {
                 }
             }
             VaultMessage::Saved(result) => {
+                self.sync_saved(&result);
                 if let Err(error) = result {
                     self.notice = Some((t!("vault-not-saved", error = error.to_string()), true));
                 }

@@ -38,10 +38,25 @@ pub enum SyncError {
         announced: u64,
         inside: u64,
     },
+    /// Version trop ancienne : le serveur ne la garde plus.
+    VersionGone,
     /// Un élément a encore un petit identifiant : passer [`crate::sync::renumber`].
     NotUnique,
     /// Trop de machines à la fois : on réessaiera.
     Crowded,
+    /// Souci sur cette machine (texte déjà traduit).
+    Local(String),
+}
+
+impl SyncError {
+    /// Peut se résoudre seul : on réessaie. Le reste demande un geste de l'utilisateur.
+    pub fn is_passing(&self) -> bool {
+        match self {
+            Self::Server(error) => !matches!(error, ServerError::Refused | ServerError::TooBig),
+            Self::Crowded | Self::Local(_) => true,
+            _ => false,
+        }
+    }
 }
 
 impl From<ServerError> for SyncError {
@@ -200,6 +215,32 @@ pub fn sync(
     Err(SyncError::Crowded)
 }
 
+/// Renvoie une ancienne version comme la plus récente ; la synchronisation suivante l'applique
+/// ici comme sur les autres machines. `seen` : dernier numéro vu ici.
+pub fn revert(
+    remote: &impl Remote,
+    code: &SyncCode,
+    version: u64,
+    seen: u64,
+) -> Result<(), SyncError> {
+    let current = remote.versions()?.first().map_or(0, |v| v.version);
+    if current < seen {
+        let found = current;
+        return Err(SyncError::WentBack { seen, found });
+    }
+    let found = fetch(remote, code, Some(version))?;
+    let (mut bundle, _) = found.ok_or(SyncError::VersionGone)?;
+    bundle.sync_version = current + 1;
+    match remote.put(current, &seal(code, &bundle)?)? {
+        Put::Saved(announced) if announced == current + 1 => Ok(()),
+        Put::Saved(announced) => Err(SyncError::WrongNumber {
+            announced,
+            inside: current + 1,
+        }),
+        Put::Behind => Err(SyncError::Crowded),
+    }
+}
+
 /// Reporte sur `merged` ce qui a changé ici PENDANT la synchronisation : `then` a été
 /// synchronisé, `now` est l'état au moment d'appliquer. Partira la prochaine fois.
 pub fn catch_up(then: &Bundle, now: &Bundle, merged: Merged) -> Result<Merged, SyncError> {
@@ -230,7 +271,7 @@ pub fn write_base(file: &Path, sealed: &[u8]) -> roselet_vault::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::cell::{Cell, RefCell};
     use std::path::PathBuf;
 
@@ -245,7 +286,7 @@ mod tests {
 
     /// Serveur en mémoire, avec de quoi jouer une machine qui passe devant ou un serveur menteur.
     #[derive(Default)]
-    struct Memory {
+    pub(crate) struct Memory {
         versions: RefCell<Vec<Vec<u8>>>,
         /// Versions envoyées par une autre machine juste avant chacun de nos envois.
         race: RefCell<Vec<Vec<u8>>>,
@@ -260,7 +301,7 @@ mod tests {
             Bundle::parse(&code().open(versions.last().unwrap()).unwrap()).unwrap()
         }
 
-        fn count(&self) -> u64 {
+        pub(crate) fn count(&self) -> u64 {
             self.versions.borrow().len() as u64
         }
     }
@@ -588,6 +629,33 @@ mod tests {
     }
 
     /// La même chose contre le vrai programme `roselet-sync` :
+    #[test]
+    fn an_older_version_comes_back_as_the_latest() {
+        let server = Memory::default();
+        let old = bundle(vec![host(ID + 1, "a"), host(ID + 2, "b")]);
+        let _ = go(&server, None, &old).unwrap();
+        let base = server.last();
+        let mut new = old.clone();
+        new.list.hosts.pop();
+        new.list.hosts[0].name = "change".into();
+        let _ = go(&server, Some(&base), &new).unwrap();
+        let base = server.last();
+        assert_eq!(names(&base), ["change"]);
+
+        revert(&server, &code(), 1, 2).unwrap();
+        assert_eq!(server.count(), 3);
+        assert_eq!(server.last().sync_version, 3);
+        // Ici, rien n'avait changé : l'ancienne version s'applique, sans valeur mise de côté.
+        let back = go(&server, Some(&base), &new).unwrap();
+        assert!(same(&back.merged.bundle, &old) && !back.sent);
+        assert!(back.merged.aside.is_empty());
+
+        assert_eq!(revert(&server, &code(), 9, 3), Err(SyncError::VersionGone));
+        server.lie.set(Some(2));
+        let went_back = SyncError::WentBack { seen: 3, found: 2 };
+        assert_eq!(revert(&server, &code(), 1, 3), Err(went_back));
+    }
+
     /// `ROSELET_SYNC_BIN=… cargo test -p roselet-app --lib real_server -- --ignored`.
     #[test]
     #[ignore = "demande le programme roselet-sync (ROSELET_SYNC_BIN)"]

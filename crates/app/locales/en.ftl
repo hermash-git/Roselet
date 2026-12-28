@@ -134,7 +134,7 @@ vault-unlock = Unlock
 vault-unlocking = Unlocking…
 vault-lock-prompt = Enter your master password to continue.
 vault-skip = Continue without the keychain
-vault-local-only = Your secrets are encrypted locally (age, scrypt). Nothing leaves this device.
+vault-local-only = Your secrets are encrypted on this device (age, scrypt).
 common-ok = OK
 common-delete = Delete
 # Quoted text (host name, file name…).
@@ -1159,3 +1159,95 @@ transfer-missing-keys =
 
 # Synchronisation (étape 40)
 sync-backup-failed = Nothing changed: copying your files failed ({ $error }).
+settings-section-sync = Sync
+sync-hint = Keep your hosts, snippets, settings and secrets on all your machines, through your own roselet-sync server. The file is encrypted here: the server cannot read it.
+sync-needs-keychain = Sync stores its access in the keychain: create it first.
+sync-keychain-closed = Open the keychain to sync: your secrets are part of it.
+sync-url = Server address (https://…)
+sync-token = Token of this machine
+sync-token-hint = The token is shown once by the server's “roselet-sync add” command. Each machine needs its own.
+sync-connect = Connect
+sync-waiting = One moment…
+sync-bad-url = This address is not valid. Example: https://jarvis.example.ts.net
+sync-not-encrypted = The address must start with https://: over http, your token would cross the network in clear text.
+sync-no-token = Paste the token of this machine.
+sync-code = Sync code
+sync-new-code = This server is empty: this machine is the first one. Here is your sync code, to type on each of your other machines.
+sync-code-warning = Keep this code somewhere safe, not on the server. If you lose both this code and all your machines, nobody can read the file again.
+sync-code-kept = I have saved this code
+sync-copy = Copy
+sync-start = Sync this machine
+sync-ask-code = Another machine already syncs with this server. Type its code: you can find it there in Settings › Sync.
+sync-check-code = Continue
+sync-bad-code = This code is incomplete or has a typing mistake.
+sync-preview = Here is what the first sync will do. Nothing is deleted.
+sync-counts = { $here } to add here · { $there } to send · { $both } in common
+sync-preview-aside =
+    { $count ->
+        [one] { $count } item differs on both sides: the server's version is taken, yours is set aside and can be taken back.
+       *[other] { $count } items differ on both sides: the server's versions are taken, yours are set aside and can be taken back.
+    }
+sync-preview-renumber = Your oldest hosts get a new identifier: close your sessions and tunnels first. The window may freeze for two seconds.
+sync-preview-copies = Your host list and keychain are copied first, next to the originals (.bak).
+sync-close-sessions = Close your sessions, transfers and tunnels first, then try again.
+sync-linked = This machine is linked to the server.
+sync-state-running = Syncing…
+sync-state-ok = Up to date. Changes are sent on their own while the keychain is open.
+sync-state-never = Not synced yet since Roselet was opened.
+sync-state-retry = Waiting, will retry on its own: { $error }
+sync-state-stopped = Stopped: { $error }
+sync-last = Last sync: { $when }
+sync-now = Sync now
+sync-stopped = Sync stopped: { $error }
+sync-not-saved = The keychain could not be saved: nothing is lost, another attempt will follow.
+sync-code-hint = To type on a new machine. Enter your master password again to show it.
+sync-show-code = Show the code
+sync-stop = Stop syncing this machine
+sync-stop-warning = Your hosts and secrets stay here and on your other machines. Remember to revoke this machine's token on the server with “roselet-sync revoke”.
+sync-stopped-here = This machine is no longer synced.
+sync-versions = Previous versions
+sync-versions-hint = The server keeps the last 20. Going back to one applies to all your machines; the current version stays in the list.
+sync-versions-show = Show versions
+sync-version = No. { $number } · { $when } · sent by { $machine }
+sync-version-current = Current version
+sync-revert = Go back to this one
+sync-revert-confirm = Confirm for all my machines
+sync-reverted = The older version is now the latest again.
+sync-aside =
+    { $count ->
+        [one] Value set aside (1)
+       *[other] Values set aside ({ $count })
+    }
+sync-aside-hint = Two machines changed the same thing: the first one to reach the server was kept. Here are your values, stored in this keychain only.
+sync-aside-notice =
+    { $count ->
+        [one] Another machine had changed the same thing: your value is set aside in Settings › Sync.
+       *[other] Another machine had changed the same things: { $count } of your values are set aside in Settings › Sync.
+    }
+sync-aside-take = Take back
+sync-aside-drop = Discard
+sync-aside-taken = Value taken back: it will be sent to your other machines.
+sync-aside-gone = “{ $name }” no longer exists: this value cannot be taken back.
+sync-aside-unreadable = This value can no longer be taken back: it does not match the current format.
+sync-aside-empty = (empty)
+sync-kind-host = Host “{ $name }”
+sync-kind-folder = Folder “{ $name }”
+sync-kind-snippet = Snippet “{ $name }”
+sync-kind-host-secret = Login secret of “{ $name }”
+sync-kind-action-secret = Action secret or password of “{ $name }”
+sync-kind-ssh-key = SSH key “{ $name }”
+sync-kind-settings = Settings
+err-sync-unreachable = server unreachable ({ $error })
+err-sync-refused = the server refuses this machine's token: it is wrong or was revoked.
+err-sync-busy = the server is busy.
+err-sync-too-big = your data exceeds the allowed size (16 MB).
+err-sync-not-roselet = this address answers, but it is not a roselet-sync server.
+err-sync-failed = the server has a problem (code { $code }).
+err-sync-wrong-code = this file was made with another sync code.
+err-sync-damaged = the server's file is damaged or was modified ({ $error }). Nothing changed here.
+err-sync-newer = another machine uses a newer version of Roselet: update this one.
+err-sync-went-back = the server offers version { $found } but this machine has already seen { $seen }. If you restored or replaced the server, stop syncing here, then link this machine again.
+err-sync-wrong-number = the server announces version { $announced }, but the file is version { $inside }. Nothing changed here.
+err-sync-version-gone = the server no longer keeps this version.
+err-sync-not-unique = a host still has an old identifier (restored file?). Stop syncing here, then link this machine again.
+err-sync-crowded = other machines are sending at the same time.
