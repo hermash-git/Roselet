@@ -28,6 +28,7 @@ pub mod passwords;
 pub mod plugin_docker;
 pub mod plugin_install;
 pub mod plugin_render;
+pub mod plugin_scroll;
 pub mod plugin_tailscale;
 pub mod plugin_timer;
 pub mod plugin_view;

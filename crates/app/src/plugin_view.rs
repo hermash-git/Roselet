@@ -243,6 +243,8 @@ impl App {
                 right: t.spacing.x(2.0),
                 ..iced::Padding::ZERO
             }))
+            .id(crate::plugin_scroll::page_id(index))
+            .on_scroll(move |v| Message::Plugin(PluginMsg::Scrolled(index, v.absolute_offset().y)))
             .height(Length::Fill),
         ]
         .spacing(t.spacing.x(2.0))
