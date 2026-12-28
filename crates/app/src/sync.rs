@@ -1,7 +1,7 @@
 //! Préparation de la synchronisation (étape 40), sans écran : l'étape 42 appelle ces fonctions
 //! hors du fil de l'interface (elles chiffrent et écrivent, donc sont lentes).
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use roselet_core::{
@@ -9,7 +9,7 @@ use roselet_core::{
     lost_values, merge_fields, merge_lists, merge_values,
 };
 use roselet_plugin::Approvals;
-use roselet_vault::{Aside, Vault};
+use roselet_vault::{Aside, SaveJob, SshKey, Vault};
 use toml::{Table, Value};
 
 use crate::settings::Settings;
@@ -228,7 +228,9 @@ pub fn merge(base: Option<&Bundle>, mine: &Bundle, theirs: &Bundle) -> Result<Me
 
     let table = |settings: &Settings| Table::try_from(settings.portable()).unwrap_or_default();
     let (settings, lost_settings) = merge_fields(
-        &base.map(|b| table(&b.settings)).unwrap_or_default(),
+        // Première fois : un réglage jamais touché ne doit ni gagner, ni passer pour un
+        // changement écarté.
+        &base.map_or_else(|| table(&Settings::default()), |b| table(&b.settings)),
         &table(&mine.settings),
         &table(&theirs.settings),
         &[],
@@ -278,6 +280,7 @@ pub fn merge(base: Option<&Bundle>, mine: &Bundle, theirs: &Bundle) -> Result<Me
             format: FORMAT,
             app: env!("CARGO_PKG_VERSION").to_owned(),
             exported_at: now_secs(),
+            sync_version: 0,
             settings: settings.portable(),
             list,
             server_keys,
@@ -290,8 +293,46 @@ pub fn merge(base: Option<&Bundle>, mine: &Bundle, theirs: &Bundle) -> Result<Me
     })
 }
 
+/// Prend `bundle` à la place de la liste et des secrets d'ici, en mémoire, et met `aside` de
+/// côté. Renvoie l'écriture du trousseau, à finir AVANT `store.save()` : sinon une coupure
+/// entre les deux perdrait mes valeurs écartées.
+pub fn adopt(
+    bundle: &Bundle,
+    aside: Vec<Aside>,
+    store: &mut HostStore,
+    vault: &mut Vault,
+) -> roselet_vault::Result<SaveJob> {
+    let map = |entries: &[SecretEntry]| entries.iter().map(|e| (e.id, e.secret.clone())).collect();
+    let mut keys = HashMap::new();
+    for entry in &bundle.ssh_keys {
+        let mine = vault.ssh_key(entry.id);
+        let public = match mine.filter(|key| key.private == entry.private) {
+            Some(key) => key.public.clone(),
+            // Illisible ici : gardée quand même, sinon elle paraîtrait supprimée partout.
+            None => roselet_core::read_stored_key(&entry.private)
+                .map(|key| key.public)
+                .unwrap_or_default(),
+        };
+        let (name, private) = (entry.name.clone(), entry.private.clone());
+        let key = SshKey {
+            name,
+            public,
+            private,
+        };
+        keys.insert(entry.id, key);
+    }
+    let job = vault.adopt(
+        map(&bundle.host_secrets),
+        map(&bundle.action_secrets),
+        keys,
+        aside,
+    )?;
+    store.adopt(bundle.list.clone());
+    Ok(job)
+}
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use roselet_core::{Host, LogonAction, Snippet};
     use roselet_plugin::api::Permission;
@@ -299,9 +340,9 @@ mod tests {
 
     use crate::transfer::ServerKey;
 
-    const ID: u64 = 1 << 40;
+    pub(crate) const ID: u64 = 1 << 40;
 
-    fn host(id: u64, name: &str) -> Host {
+    pub(crate) fn host(id: u64, name: &str) -> Host {
         let text = format!(
             "id = {id}\nname = \"{name}\"\naddress = \"{name}\"\nport = 22\nuser = \"u\"\n\
              auth = {{ method = \"password\" }}\n"
@@ -309,25 +350,26 @@ mod tests {
         toml::from_str(&text).unwrap()
     }
 
-    fn action(id: u64) -> LogonAction {
+    pub(crate) fn action(id: u64) -> LogonAction {
         toml::from_str(&format!(
             "id = {id}\nexpect = \"Password:\"\nsend = \"\"\nsecret = true\n"
         ))
         .unwrap()
     }
 
-    fn secret(id: u64, value: &str) -> SecretEntry {
+    pub(crate) fn secret(id: u64, value: &str) -> SecretEntry {
         SecretEntry {
             id,
             secret: Zeroizing::new(value.to_owned()),
         }
     }
 
-    fn bundle(hosts: Vec<Host>) -> Bundle {
+    pub(crate) fn bundle(hosts: Vec<Host>) -> Bundle {
         Bundle {
             format: FORMAT,
             app: String::new(),
             exported_at: 0,
+            sync_version: 0,
             settings: Settings::default().portable(),
             list: HostData {
                 hosts,

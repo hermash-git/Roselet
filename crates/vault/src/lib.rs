@@ -8,6 +8,8 @@
 //! Le coût de `scrypt` vise ~1 s par opération : [`Vault::create`], [`Vault::unlock`] et
 //! [`SaveJob::write`] sont donc à exécuter hors du fil de l'interface.
 
+mod code;
+
 use std::collections::HashMap;
 use std::fmt;
 use std::io::{Read, Write};
@@ -18,13 +20,15 @@ use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
 pub use age::secrecy;
+pub use code::SyncCode;
 
 /// Longueur minimale du mot de passe maître (en caractères).
 pub const MIN_MASTER_LEN: usize = 10;
 
 /// Version du contenu (déchiffré) du coffre.
 const FORMAT_VERSION: u32 = 1;
-/// Version écrite dès qu'il y a une clé SSH (étape 39) ou une valeur mise de côté (étape 40) :
+/// Version écrite dès qu'il y a une clé SSH (étape 39), une valeur mise de côté (étape 40) ou
+/// un compte de synchronisation (étape 42) :
 /// une version de Roselet qui ne les connaît pas refuse alors le coffre, au lieu de les effacer
 /// en réenregistrant.
 const FORMAT_EXTENDED: u32 = 2;
@@ -77,6 +81,8 @@ struct Contents {
     ssh_keys: Vec<KeyEntry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     set_aside: Vec<AsideEntry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sync: Option<SyncEntry>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -106,6 +112,31 @@ struct AsideEntry {
     name: String,
     at: u64,
     value: String,
+}
+
+#[derive(Serialize, Deserialize)]
+struct SyncEntry {
+    url: String,
+    token: String,
+    code: String,
+}
+
+/// Serveur de synchronisation de cette machine.
+#[derive(Clone)]
+pub struct SyncAccount {
+    pub url: String,
+    /// Jeton de CETTE machine, donné par le serveur.
+    pub token: Zeroizing<String>,
+    /// Le même sur toutes les machines, inconnu du serveur.
+    pub code: SyncCode,
+}
+
+impl fmt::Debug for SyncAccount {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SyncAccount")
+            .field("url", &self.url)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Valeur d'ici écartée par une synchronisation (le serveur avait changé la même), gardée pour
@@ -171,6 +202,7 @@ pub struct Vault {
     action_secrets: HashMap<u64, Zeroizing<String>>,
     ssh_keys: HashMap<u64, SshKey>,
     set_aside: Vec<Aside>,
+    sync: Option<SyncAccount>,
     /// `None` : coût `scrypt` choisi par age (~1 s). `Some` : tests uniquement.
     work_factor: Option<u8>,
 }
@@ -208,6 +240,7 @@ impl Vault {
             action_secrets: HashMap::new(),
             ssh_keys: HashMap::new(),
             set_aside: Vec::new(),
+            sync: None,
             work_factor,
         };
         vault.save_job()?.write()?;
@@ -271,6 +304,18 @@ impl Vault {
                 value: Zeroizing::new(entry.value),
             })
             .collect();
+        let sync = match contents.sync {
+            None => None,
+            Some(entry) => {
+                let (token, code) = (Zeroizing::new(entry.token), Zeroizing::new(entry.code));
+                Some(SyncAccount {
+                    url: entry.url,
+                    token,
+                    code: SyncCode::parse(&code)
+                        .ok_or_else(|| VaultError::Corrupted("synchronisation code".into()))?,
+                })
+            }
+        };
         Ok(Self {
             path,
             master,
@@ -278,6 +323,7 @@ impl Vault {
             action_secrets,
             ssh_keys,
             set_aside,
+            sync,
             work_factor: None,
         })
     }
@@ -302,6 +348,33 @@ impl Vault {
         if index < self.set_aside.len() {
             self.set_aside.remove(index);
         }
+        self.save_job()
+    }
+
+    /// Serveur de synchronisation, s'il y en a un.
+    pub fn sync_account(&self) -> Option<&SyncAccount> {
+        self.sync.as_ref()
+    }
+
+    /// Retient ou oublie le serveur de synchronisation ; renvoie l'écriture à exécuter (lente).
+    pub fn set_sync_account(&mut self, account: Option<SyncAccount>) -> Result<SaveJob> {
+        self.sync = account;
+        self.save_job()
+    }
+
+    /// Prend les secrets du résultat d'une synchronisation à la place de ceux d'ici, et range
+    /// mes valeurs écartées dans la MÊME écriture : une coupure ne peut pas en perdre.
+    pub fn adopt(
+        &mut self,
+        hosts: HashMap<u64, Zeroizing<String>>,
+        actions: HashMap<u64, Zeroizing<String>>,
+        ssh_keys: HashMap<u64, SshKey>,
+        aside: impl IntoIterator<Item = Aside>,
+    ) -> Result<SaveJob> {
+        self.secrets = hosts;
+        self.action_secrets = actions;
+        self.ssh_keys = ssh_keys;
+        self.set_aside.extend(aside);
         self.save_job()
     }
 
@@ -392,6 +465,7 @@ impl Vault {
             action_secrets: moved(&self.action_secrets, actions),
             ssh_keys: self.ssh_keys.clone(),
             set_aside: self.set_aside.clone(),
+            sync: self.sync.clone(),
             work_factor: self.work_factor,
         }
     }
@@ -481,7 +555,7 @@ impl Vault {
             })
             .collect();
         let contents = Contents {
-            version: if key_entries.is_empty() && aside_entries.is_empty() {
+            version: if key_entries.is_empty() && aside_entries.is_empty() && self.sync.is_none() {
                 FORMAT_VERSION
             } else {
                 FORMAT_EXTENDED
@@ -490,6 +564,11 @@ impl Vault {
             action_secrets: action_entries,
             ssh_keys: key_entries,
             set_aside: aside_entries,
+            sync: self.sync.as_ref().map(|account| SyncEntry {
+                url: account.url.clone(),
+                token: account.token.as_str().to_owned(),
+                code: account.code.as_str().to_owned(),
+            }),
         };
         let plaintext = toml::to_string(&contents).map(Zeroizing::new);
         // Copies temporaires des secrets : effacées avant de rendre la main.
@@ -504,6 +583,10 @@ impl Vault {
         }
         for mut entry in contents.set_aside {
             zeroize::Zeroize::zeroize(&mut entry.value);
+        }
+        if let Some(mut entry) = contents.sync {
+            zeroize::Zeroize::zeroize(&mut entry.token);
+            zeroize::Zeroize::zeroize(&mut entry.code);
         }
         Ok(SaveJob {
             path: self.path.clone(),
@@ -567,9 +650,20 @@ fn encrypt(plaintext: &[u8], password: SecretString, work_factor: Option<u8>) ->
 /// Déchiffre un contenu fait par [`seal`] (ou un coffre) : lente. age refuse un coût `scrypt`
 /// démesuré, donc un fichier piégé ne bloque pas la machine.
 pub fn open(bytes: &[u8], password: SecretString) -> Result<Zeroizing<Vec<u8>>> {
+    decrypt(bytes, password, None)
+}
+
+fn decrypt(
+    bytes: &[u8],
+    password: SecretString,
+    max_work_factor: Option<u8>,
+) -> Result<Zeroizing<Vec<u8>>> {
     let decryptor =
         age::Decryptor::new_buffered(bytes).map_err(|e| VaultError::Corrupted(e.to_string()))?;
-    let identity = age::scrypt::Identity::new(password);
+    let mut identity = age::scrypt::Identity::new(password);
+    if let Some(log_n) = max_work_factor {
+        identity.set_max_work_factor(log_n);
+    }
     let mut reader = decryptor
         .decrypt(std::iter::once(&identity as &dyn age::Identity))
         .map_err(|e| match e {
@@ -736,6 +830,7 @@ mod tests {
             action_secrets: Vec::new(),
             ssh_keys: Vec::new(),
             set_aside: Vec::new(),
+            sync: None,
         };
         let text = toml::to_string(&old).unwrap();
         assert!(!text.contains("action"), "ancien format : {text}");
@@ -746,6 +841,7 @@ mod tests {
             action_secrets: HashMap::new(),
             ssh_keys: HashMap::new(),
             set_aside: Vec::new(),
+            sync: None,
             work_factor: Some(TEST_WORK_FACTOR),
         };
         let mut job = vault.save_job().unwrap();
@@ -948,6 +1044,54 @@ mod tests {
         assert!(!vault.verify_master("autre chose"));
         assert!(!vault.verify_master(""));
         assert!(!vault.verify_master(&format!("{MASTER} ")));
+    }
+
+    #[test]
+    fn the_sync_account_is_kept_until_forgotten() {
+        let path = temp_path();
+        let mut vault = create(&path);
+        let code = SyncCode::random();
+        let account = SyncAccount {
+            url: "https://nas".into(),
+            token: secret("roselet_jeton"),
+            code: code.clone(),
+        };
+        assert!(!format!("{account:?}").contains("jeton"));
+        let job = vault.set_sync_account(Some(account));
+        job.unwrap().write().unwrap();
+
+        let mut vault = Vault::unlock(&path, master(MASTER)).unwrap();
+        let found = vault.sync_account().unwrap();
+        assert_eq!(
+            (found.url.as_str(), found.token.as_str()),
+            ("https://nas", "roselet_jeton")
+        );
+        assert!(found.code == code);
+        let copy = vault.renumbered(&HashMap::new(), &HashMap::new(), false);
+        assert!(copy.sync_account().is_some());
+
+        // Résultat d'une synchronisation : les secrets sont remplacés, le compte et mes valeurs
+        // écartées restent.
+        let _ = vault.set(1, secret("ancien")).unwrap();
+        let aside = Aside {
+            kind: "host-secret".into(),
+            item: "1".into(),
+            name: "web".into(),
+            at: 0,
+            value: secret("ancien"),
+        };
+        let hosts = HashMap::from([(2, secret("b"))]);
+        let job = vault.adopt(hosts, HashMap::new(), HashMap::new(), [aside]);
+        job.unwrap().write().unwrap();
+        let mut vault = Vault::unlock(&path, master(MASTER)).unwrap();
+        assert_eq!(vault.host_ids(), [2]);
+        assert_eq!(vault.set_aside().len(), 1);
+        assert!(vault.sync_account().is_some());
+
+        let job = vault.set_sync_account(None);
+        job.unwrap().write().unwrap();
+        let vault = Vault::unlock(&path, master(MASTER)).unwrap();
+        assert!(vault.sync_account().is_none());
     }
 
     #[test]

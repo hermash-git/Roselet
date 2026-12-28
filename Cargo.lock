@@ -4360,6 +4360,7 @@ name = "roselet-vault"
 version = "0.5.0"
 dependencies = [
  "age",
+ "rand",
  "serde",
  "thiserror 2.0.21",
  "toml 1.2.3+spec-1.1.0",

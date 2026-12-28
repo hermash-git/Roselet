@@ -13,9 +13,10 @@ use std::path::{Path, PathBuf};
 use iced::widget::{Space, column, container, row, text};
 use iced::{Alignment, Element, Task};
 use roselet_core::{
-    Conflict, Counts, HostAuth, HostData, KnownKey, MergeReport, PublicKey, Zeroizing,
+    Conflict, Counts, HostAuth, HostData, HostStore, KnownHosts, KnownKey, MergeReport, PublicKey,
+    Zeroizing,
 };
-use roselet_vault::{MIN_MASTER_LEN, SshKey, VaultError, check_master};
+use roselet_vault::{MIN_MASTER_LEN, SshKey, Vault, VaultError, check_master};
 use serde::{Deserialize, Serialize};
 
 use crate::app::{App, Message};
@@ -41,6 +42,10 @@ pub struct Bundle {
     /// Date de l'export (secondes Unix).
     #[serde(default)]
     pub(crate) exported_at: u64,
+    /// Numéro donné par le serveur, répété DANS le contenu chiffré (étape 42) : il ne peut pas
+    /// faire passer une ancienne version pour une nouvelle. 0 dans un fichier d'export.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub(crate) sync_version: u64,
     #[serde(default)]
     pub(crate) settings: Settings,
     #[serde(default)]
@@ -57,6 +62,10 @@ pub struct Bundle {
     pub(crate) action_secrets: Vec<SecretEntry>,
     #[serde(default, rename = "ssh_key", skip_serializing_if = "Vec::is_empty")]
     pub(crate) ssh_keys: Vec<KeyEntry>,
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 /// Clé SSH du trousseau. La clé publique est recalculée à l'arrivée : celle d'un fichier
@@ -98,20 +107,85 @@ mod secret_text {
 
 /// Pourquoi un fichier déchiffré n'est pas utilisable.
 #[derive(Debug, PartialEq, Eq)]
-enum BundleProblem {
+pub(crate) enum BundleProblem {
     /// Fait par une version plus récente de Roselet.
     Newer,
     Invalid(String),
 }
 
 impl Bundle {
+    /// Réunit ce qui part d'ici. `vault` : trousseau ouvert, ou `None` pour un contenu SANS
+    /// secrets (jamais pour synchroniser : ils paraîtraient supprimés).
+    pub(crate) fn gather(
+        store: &HostStore,
+        vault: Option<&Vault>,
+        settings: &Settings,
+        known: Option<&KnownHosts>,
+    ) -> Result<Self, String> {
+        let mut server_keys = Vec::new();
+        if let Some(known) = known {
+            for known in known.entries().map_err(|e| errors::core(&e))? {
+                server_keys.push(ServerKey {
+                    address: known.address,
+                    port: known.port,
+                    key: known.key.to_openssh().map_err(|e| e.to_string())?,
+                });
+            }
+        }
+        let (mut host_secrets, mut action_secrets) = (Vec::new(), Vec::new());
+        let mut ssh_keys = Vec::new();
+        if let Some(vault) = vault {
+            let entry = |id, secret: Option<_>| {
+                Some(SecretEntry {
+                    id,
+                    secret: secret?,
+                })
+            };
+            // Seulement les secrets d'éléments qui partent aussi.
+            let mut hosts = vault.host_ids();
+            hosts.retain(|&id| store.raw(id).is_some());
+            host_secrets = hosts
+                .into_iter()
+                .filter_map(|id| entry(id, vault.get(id)))
+                .collect();
+            let alive = store.secret_ids();
+            let mut actions = vault.action_ids();
+            actions.retain(|id| alive.contains(id));
+            action_secrets = actions
+                .into_iter()
+                .filter_map(|id| entry(id, vault.action(id)))
+                .collect();
+            ssh_keys = vault
+                .ssh_keys()
+                .into_iter()
+                .map(|(id, key)| KeyEntry {
+                    id,
+                    name: key.name.clone(),
+                    private: key.private.clone(),
+                })
+                .collect();
+        }
+        Ok(Bundle {
+            format: FORMAT,
+            app: env!("CARGO_PKG_VERSION").to_owned(),
+            exported_at: u64::try_from(jiff::Timestamp::now().as_second()).unwrap_or_default(),
+            sync_version: 0,
+            settings: settings.portable(),
+            list: store.export(),
+            server_keys,
+            host_secrets,
+            action_secrets,
+            ssh_keys,
+        })
+    }
+
     pub(crate) fn to_text(&self) -> Result<Zeroizing<String>, String> {
         toml::to_string(self)
             .map(Zeroizing::new)
             .map_err(|e| e.to_string())
     }
 
-    fn parse(bytes: &[u8]) -> Result<Self, BundleProblem> {
+    pub(crate) fn parse(bytes: &[u8]) -> Result<Self, BundleProblem> {
         #[derive(Deserialize)]
         struct Header {
             format: u32,
@@ -159,7 +233,7 @@ impl Bundle {
     }
 
     /// Clés lisibles ; une ligne abîmée est ignorée (l'hôte sera confirmé à la connexion).
-    fn known_keys(&self) -> Vec<KnownKey> {
+    pub(crate) fn known_keys(&self) -> Vec<KnownKey> {
         self.server_keys
             .iter()
             .filter_map(|k| {
@@ -472,66 +546,10 @@ impl App {
 
     fn bundle(&self, with_secrets: bool) -> Result<Bundle, String> {
         let store = self.store.as_ref().map_err(Clone::clone)?;
-        let mut server_keys = Vec::new();
-        if let Some(paths) = &self.paths {
-            for known in paths
-                .known_hosts()
-                .entries()
-                .map_err(|e| errors::core(&e))?
-            {
-                server_keys.push(ServerKey {
-                    address: known.address,
-                    port: known.port,
-                    key: known.key.to_openssh().map_err(|e| e.to_string())?,
-                });
-            }
-        }
-        let (mut host_secrets, mut action_secrets) = (Vec::new(), Vec::new());
-        let mut ssh_keys = Vec::new();
-        if let (true, Some(vault)) = (with_secrets, self.vault.vault()) {
-            let entry = |id, secret: Option<_>| {
-                Some(SecretEntry {
-                    id,
-                    secret: secret?,
-                })
-            };
-            // Seulement les secrets d'éléments qui partent aussi.
-            let mut hosts = vault.host_ids();
-            hosts.retain(|&id| store.raw(id).is_some());
-            host_secrets = hosts
-                .into_iter()
-                .filter_map(|id| entry(id, vault.get(id)))
-                .collect();
-            let alive = store.secret_ids();
-            let mut actions = vault.action_ids();
-            actions.retain(|id| alive.contains(id));
-            action_secrets = actions
-                .into_iter()
-                .filter_map(|id| entry(id, vault.action(id)))
-                .collect();
-            ssh_keys = vault
-                .ssh_keys()
-                .into_iter()
-                .map(|(id, key)| KeyEntry {
-                    id,
-                    name: key.name.clone(),
-                    private: key.private.clone(),
-                })
-                .collect();
-        }
-        Ok(Bundle {
-            format: FORMAT,
-            app: env!("CARGO_PKG_VERSION").to_owned(),
-            exported_at: u64::try_from(jiff::Timestamp::now().as_second()).unwrap_or_default(),
-            settings: self.settings.portable(),
-            list: store.export(),
-            server_keys,
-            host_secrets,
-            action_secrets,
-            ssh_keys,
-        })
+        let vault = self.vault.vault().filter(|_| with_secrets);
+        let known = self.paths.as_ref().map(|p| p.known_hosts());
+        Bundle::gather(store, vault, &self.settings, known.as_ref())
     }
-
     fn opened(&mut self, path: &Path, result: Result<Handoff<Bundle>, String>) {
         let store = self.store.clone();
         let Some(page) = self.transfer_page() else {

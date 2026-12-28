@@ -44,6 +44,8 @@ pub mod ssh_keys;
 pub mod stacks;
 pub mod storage;
 pub mod sync;
+pub mod sync_client;
+pub mod sync_engine;
 pub mod tab;
 pub mod tailscale;
 pub mod theme;

@@ -17,7 +17,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use toml::{Table, Value};
 
-use super::transfer::is_unique;
+use super::transfer::{is_unique, same_place};
 use super::{Folder, Host, HostData, HostStore, Snippet};
 
 /// Champs qui n'ont de sens qu'ensemble : mélanger l'adresse d'un côté et le port de l'autre
@@ -288,6 +288,25 @@ fn merge_elements<T: Element>(
         }
     }
     merged
+}
+
+impl HostStore {
+    /// Prend le résultat d'une synchronisation à la place de cette liste (en mémoire : appeler
+    /// [`save`](Self::save) ensuite). La dernière connexion et l'ancienne empreinte, propres à
+    /// cette machine, restent ; l'empreinte seulement si c'est encore le même serveur.
+    pub fn adopt(&mut self, data: HostData) {
+        let old = std::mem::replace(&mut self.raw, data.hosts);
+        for host in &mut self.raw {
+            let mine = old.iter().find(|h| h.id == host.id);
+            host.last_connected = mine.and_then(|h| h.last_connected);
+            host.fingerprint = mine
+                .filter(|h| same_place(h, host))
+                .and_then(|h| h.fingerprint.clone());
+        }
+        self.snippets = data.snippets;
+        self.folders = data.folders;
+        self.resolve();
+    }
 }
 
 impl HostData {
@@ -621,6 +640,32 @@ mod tests {
         let new = HostData::default();
         assert_eq!(merge_lists(None, &old, &no, &new, &no), Err(NotUnique));
         assert_eq!(merge_lists(None, &new, &no, &old, &no), Err(NotUnique));
+    }
+
+    #[test]
+    fn adopting_a_list_keeps_what_belongs_to_this_machine() {
+        let mut store = HostStore::empty(PathBuf::new());
+        let (a, b, c) = (ID + 1, ID + 2, ID + 3);
+        for (n, id, name) in [(1, a, "a"), (2, b, "b"), (3, c, "c")] {
+            store.upsert(host(n, name));
+            store.touch(id, 7);
+            store.update(id, |h| h.fingerprint = Some("SHA256:x".into()));
+        }
+        let mut data = store.export();
+        assert!(data.hosts.iter().all(|h| h.last_connected.is_none()));
+        data.hosts.remove(2);
+        data.hosts[1].address = "ailleurs".into();
+        data.hosts.push(host(4, "d"));
+        store.adopt(data.clone());
+        assert_eq!(store.export(), data);
+        let mine = |id| {
+            let host = store.get(id).unwrap();
+            (host.last_connected, host.fingerprint.is_some())
+        };
+        assert_eq!(mine(a), (Some(7), true));
+        assert_eq!(mine(b), (Some(7), false), "autre serveur");
+        assert_eq!(mine(ID + 4), (None, false));
+        assert!(store.get(c).is_none());
     }
 
     #[test]

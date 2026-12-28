@@ -12,6 +12,8 @@ zeroize.workspace = true
 thiserror.workspace = true
 serde.workspace = true
 toml.workspace = true
+# Code de synchronisation tiré au hasard (déjà dans l’arbre via le cœur).
+rand = { version = "0.10", features = ["thread_rng"] }
 
 [lints]
 workspace = true
