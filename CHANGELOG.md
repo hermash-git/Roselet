@@ -6,11 +6,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## [Unreleased]
 
+## [0.6.0] — 2027-01-01
+
 ### Added
 
 - **Encrypted export and import** (Settings › Import and export): one `.roselet` file, protected by a password, with hosts, folders, snippets, tunnels, trusted server keys and settings, to open on another machine. Keychain secrets are added only if you ask and type the master password again. The import shows what will change first, never deletes anything and keeps a copy of the previous list.
 - **SSH keys in the keychain** (Keychain page): store a key once, choose it in several hosts or folders, and take it along in an export with the secrets. The key file is not changed. Once a key is stored, versions before this one refuse to open the keychain, so that they cannot lose it.
-- **Synchronisation between your machines** (Settings › Sync), through your own [roselet-sync](https://github.com/hermash-git/roselet-sync) server, which only keeps an encrypted file it cannot read. Hosts, folders, snippets, tunnels, settings, secrets and stored SSH keys follow by themselves while the keychain is open. If two machines change the same thing, the other value is set aside and can be taken back; the last 20 versions can be restored.
+- **Synchronisation between your machines, experimental** (Settings › Sync), through your own [roselet-sync](https://github.com/hermash-git/roselet-sync) server, which only keeps an encrypted file it cannot read. Hosts, folders, snippets, tunnels, settings, secrets and stored SSH keys follow by themselves while the keychain is open. If two machines change the same thing, the other value is set aside and can be taken back; the last 20 versions can be restored. Off until you give a server. Once it is on, versions before this one refuse to open the keychain.
 
 ### Fixed
 
