@@ -10,7 +10,7 @@ use iced::widget::{column, container, row};
 use iced::{Alignment, Element, Length, Size, Subscription, Task, clipboard, time, window};
 use roselet_core::known_hosts::{self, HostKeyStatus};
 use roselet_core::{Host, HostAuth, HostStore, Protocol, PublicKey, Zeroizing};
-use roselet_terminal::{CellMetrics, TerminalEvent, TerminalView};
+use roselet_terminal::{CellMetrics, Faces, TerminalEvent, TerminalView};
 
 use crate::app_dirs::{AppDirs, Import};
 use crate::chain::{Chain, Step};
@@ -166,7 +166,7 @@ pub struct App {
     pub(crate) theme: Theme,
     pub(crate) metrics: CellMetrics,
     /// Police du terminal choisie dans les réglages.
-    pub(crate) terminal_font: iced::Font,
+    pub(crate) terminal_faces: Faces,
     pub(crate) settings_page: Option<SettingsPage>,
     /// Page affichée (barre latérale). Terminal / SFTP : l'onglet actif de ce type, ou un
     /// état vide s'il n'y en a aucun.
@@ -427,7 +427,7 @@ impl App {
         Self {
             theme,
             metrics,
-            terminal_font: fonts::MONO,
+            terminal_faces: Faces::new(fonts::MONO),
             settings_page: None,
             page: Page::Hosts,
             window: WINDOW,
@@ -2234,10 +2234,16 @@ impl App {
 
     /// Applique une police de terminal mesurée : grille recalculée, onglets redimensionnés
     /// (et nouvelle taille envoyée aux serveurs), réglage enregistré.
-    pub(crate) fn apply_terminal_font(&mut self, family: &str, size: u16, metrics: CellMetrics) {
+    pub(crate) fn apply_terminal_font(
+        &mut self,
+        family: &str,
+        size: u16,
+        metrics: CellMetrics,
+        faces: Faces,
+    ) {
         self.settings.terminal_font = family.to_owned();
         self.settings.terminal_font_size = size;
-        self.terminal_font = fonts::font_for(family);
+        self.terminal_faces = faces;
         self.metrics = metrics;
         self.resize_tabs();
         self.save_settings();
@@ -2477,7 +2483,7 @@ impl App {
         let t = &self.theme;
         let id = tab.id;
         let terminal = TerminalView::new(&tab.screen, self.metrics)
-            .font(self.terminal_font)
+            .faces(self.terminal_faces)
             .on_event(move |event| Message::Terminal(id, event));
         let terminal = container(
             Canvas::new(terminal)

@@ -128,11 +128,52 @@ pub struct ViewState {
     link_cell: Option<(usize, usize)>,
 }
 
+/// Les quatre faces du terminal. Chacune doit demander l'épaisseur EXACTE d'une face installée :
+/// sinon cosmic-text l'écarte et prend une police de secours, proportionnelle sous Windows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Faces {
+    pub normal: Font,
+    pub bold: Font,
+    pub italic: Font,
+    pub bold_italic: Font,
+}
+
+impl Faces {
+    /// Police qui a les épaisseurs habituelles, 400 et 700.
+    pub const fn new(font: Font) -> Self {
+        let bold = Font {
+            weight: Weight::Bold,
+            ..font
+        };
+        Self {
+            normal: font,
+            bold,
+            italic: Font {
+                style: Style::Italic,
+                ..font
+            },
+            bold_italic: Font {
+                style: Style::Italic,
+                ..bold
+            },
+        }
+    }
+
+    fn of(&self, cell: &ScreenCell) -> Font {
+        match (cell.bold, cell.italic) {
+            (false, false) => self.normal,
+            (true, false) => self.bold,
+            (false, true) => self.italic,
+            (true, true) => self.bold_italic,
+        }
+    }
+}
+
 /// Programme canvas qui dessine un instantané d'écran.
 pub struct TerminalView<'a, Message> {
     pub screen: &'a Screen,
     pub metrics: CellMetrics,
-    pub font: Font,
+    pub faces: Faces,
     on_event: Option<Box<dyn Fn(TerminalEvent) -> Message + 'a>>,
 }
 
@@ -141,14 +182,14 @@ impl<'a, Message> TerminalView<'a, Message> {
         Self {
             screen,
             metrics,
-            font: Font::MONOSPACE,
+            faces: Faces::new(Font::MONOSPACE),
             on_event: None,
         }
     }
 
     /// Police du terminal (monospace ; la même que celle mesurée par [`CellMetrics`]).
-    pub fn font(mut self, font: Font) -> Self {
-        self.font = font;
+    pub fn faces(mut self, faces: Faces) -> Self {
+        self.faces = faces;
         self
     }
 
@@ -303,23 +344,7 @@ impl<'a, Message> TerminalView<'a, Message> {
             color: Self::color(fg),
             size: Pixels(self.metrics.font_size),
             line_height: LineHeight::Absolute(Pixels(self.metrics.height)),
-            font: Font {
-                // Semibold (600) et non Bold (700) : le gras de JetBrains Mono déclare une
-                // graisse de 558, et cosmic-text prend la face la plus proche de la graisse
-                // demandée ; avec 700 il retombait sur une police proportionnelle (texte gras
-                // décalé). 600 choisit aussi le gras à 700 des polices système.
-                weight: if cell.bold {
-                    Weight::Semibold
-                } else {
-                    Weight::Normal
-                },
-                style: if cell.italic {
-                    Style::Italic
-                } else {
-                    Style::Normal
-                },
-                ..self.font
-            },
+            font: self.faces.of(cell),
             // Pas de mise en forme avancée : une cellule = un glyphe, c'est bien plus rapide.
             shaping: Shaping::Basic,
             ..Text::default()

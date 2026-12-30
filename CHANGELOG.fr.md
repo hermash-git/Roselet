@@ -14,6 +14,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ### Corrigé
 
+- **Le texte en gras du terminal sous Windows** était dessiné avec une police proportionnelle, ce qui laissait un écart entre l’invite et le curseur. Les polices installées sont maintenant demandées avec les épaisseurs exactes qu’elles ont ; sans gras utilisable, le texte gras s’affiche en normal.
 - **Les pages de plugin s’ouvrent en haut** : changer d’onglet, ouvrir une fiche ou une confirmation ne garde plus le défilement de la page d’avant, qui pouvait cacher la question ; revenir en arrière retrouve l’endroit quitté.
 
 ## [0.5.0] — 2026-12-27

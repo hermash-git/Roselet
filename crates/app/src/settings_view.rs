@@ -3,7 +3,7 @@
 use iced::widget::{Space, button, column, container, pick_list, row, scrollable, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Task};
 use roselet_core::Zeroizing;
-use roselet_terminal::CellMetrics;
+use roselet_terminal::{CellMetrics, Faces};
 use roselet_vault::check_master;
 use roselet_vault::secrecy::SecretString;
 
@@ -47,7 +47,7 @@ pub enum SettingsMsg {
     FontMeasured {
         family: String,
         size: u16,
-        metrics: Option<CellMetrics>,
+        measured: Option<(CellMetrics, Faces)>,
     },
     MasterCurrent(String),
     MasterNew(String),
@@ -137,19 +137,19 @@ impl App {
         Task::perform(
             async move {
                 let name = family.clone();
-                let metrics = tokio::task::spawn_blocking(move || {
+                let measured = tokio::task::spawn_blocking(move || {
                     fonts::measure_family(&name, f32::from(size))
                 })
                 .await
                 .ok()
                 .flatten();
-                (family, size, metrics)
+                (family, size, measured)
             },
-            |(family, size, metrics)| {
+            |(family, size, measured)| {
                 Message::Settings(SettingsMsg::FontMeasured {
                     family,
                     size,
-                    metrics,
+                    measured,
                 })
             },
         )
@@ -189,9 +189,11 @@ impl App {
             SettingsMsg::FontMeasured {
                 family,
                 size,
-                metrics,
-            } => match metrics {
-                Some(metrics) => self.apply_terminal_font(&family, size, metrics),
+                measured,
+            } => match measured {
+                Some((metrics, faces)) => {
+                    self.apply_terminal_font(&family, size, metrics, faces);
+                }
                 None => {
                     self.error(t!(
                         "settings-font-unreadable",
@@ -199,7 +201,7 @@ impl App {
                         default = DEFAULT_FONT
                     ));
                     let metrics = fonts::terminal_metrics(f32::from(size));
-                    self.apply_terminal_font(DEFAULT_FONT, size, metrics);
+                    self.apply_terminal_font(DEFAULT_FONT, size, metrics, Faces::new(fonts::MONO));
                 }
             },
             SettingsMsg::AutoLock(minutes) => {
@@ -680,7 +682,7 @@ impl App {
         let c = t.colors;
         let palette = t.ansi;
         let size = f32::from(self.settings.terminal_font_size);
-        let font = self.terminal_font;
+        let font = self.terminal_faces.normal;
         let line = |s: String, color: Color| text(s).font(font).size(size).color(color);
         let (cw, ch) = (self.metrics.width, self.metrics.height);
         let (cursor_w, cursor_h) = match self.settings.cursor {

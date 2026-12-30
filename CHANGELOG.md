@@ -14,6 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ### Fixed
 
+- **Bold text in the terminal on Windows** was drawn with a proportional font, which left a gap between the prompt and the cursor. Installed fonts are now asked for the exact weights they have; one without a usable bold face shows bold text as normal text.
 - **Plugin pages open at the top**: changing tab, opening a card or a confirmation no longer keeps the scroll position of the page before, which could hide the question; going back finds the place you left.
 
 ## [0.5.0] — 2026-12-27
