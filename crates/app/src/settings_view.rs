@@ -85,12 +85,13 @@ pub struct SettingsPage {
 }
 
 /// Raccourcis affichés dans les réglages (ceux que l'application gère vraiment).
-fn shortcuts() -> [(String, String); 13] {
+fn shortcuts() -> [(String, String); 14] {
     let shift = t!("key-shift");
     [
         (t!("shortcut-new-tab"), format!("Ctrl {shift} T")),
         (t!("shortcut-close-tab"), format!("Ctrl {shift} W")),
         (t!("shortcut-next-tab"), "Ctrl Tab".to_owned()),
+        (t!("shortcut-history"), "Alt ← →".to_owned()),
         (t!("shortcut-copy"), format!("Ctrl {shift} C")),
         (t!("shortcut-paste"), format!("Ctrl {shift} V")),
         (t!("shortcut-lock"), format!("Ctrl {shift} L")),

@@ -245,6 +245,8 @@ pub struct App {
     pub(crate) plugins: crate::plugins::PluginsState,
     /// Section de plugin ouverte en fenêtre surgissante, au-dessus de la page affichée.
     pub(crate) plugin_popup: Option<crate::plugins::PluginPage>,
+    /// Endroits visités (précédent, suivant).
+    pub(crate) history: crate::history::History,
 }
 
 #[derive(Debug, Clone)]
@@ -256,6 +258,10 @@ pub enum Message {
     Resized(Size),
     ShowHome,
     ShowPage(Page),
+    /// Endroit précédent ou suivant (boutons latéraux de la souris).
+    Navigate {
+        back: bool,
+    },
     OpenSettings,
     OpenSettingsAt(crate::settings_view::Section),
     Update(crate::update_view::UpdateMsg),
@@ -475,6 +481,7 @@ impl App {
             panes: None,
             plugins: crate::plugins::PluginsState::empty(),
             plugin_popup: None,
+            history: Default::default(),
         }
     }
 
@@ -1318,8 +1325,10 @@ impl App {
         }
     }
 
-    pub fn update(&mut self, message: Message) -> Task<Message> {
+    /// Traite un message (voir [`App::update`], qui retient aussi les endroits visités).
+    pub(crate) fn handle(&mut self, message: Message) -> Task<Message> {
         match message {
+            Message::Navigate { back } => return self.navigate(back),
             Message::Session((id, event)) => self.on_session(id, event),
             Message::Terminal(id, event) => {
                 let link = self.tab_mut(id).and_then(|tab| tab.terminal_event(event));
@@ -2067,6 +2076,10 @@ impl App {
                 self.plugin_popup = None;
             }
             return Task::none();
+        }
+        let terminal = self.current_page() == Page::Terminal;
+        if let Some(back) = crate::history::shortcut(key, modifiers, terminal) {
+            return self.navigate(back);
         }
         // Palette : Ctrl+Maj+K partout ; Ctrl+K seul hors terminal (il efface la fin de
         // ligne dans bash et emacs).
@@ -2938,6 +2951,7 @@ impl App {
             .collect();
         subscriptions.push(keyboard::listen().map(Message::Key));
         subscriptions.push(window::resize_events().map(|(_, size)| Message::Resized(size)));
+        subscriptions.push(iced::event::listen_with(crate::history::mouse_buttons));
         // Glisser d'un onglet vers un volet : pointeur suivi seulement pendant le glisser.
         if self.panes.as_ref().is_some_and(|p| p.drag.is_some()) {
             subscriptions.push(iced::event::listen_with(crate::panes::drag_event));

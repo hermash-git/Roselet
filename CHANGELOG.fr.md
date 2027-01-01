@@ -6,6 +6,10 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+### Ajouté
+
+- **Boutons « précédent » et « suivant » de la souris** : ils parcourent les pages, onglets et sections de réglages visités, comme dans un navigateur. Alt+← et Alt+→ font pareil hors d’un terminal. Ils ne ferment jamais rien, et n’agissent pas tant qu’une fenêtre ou un formulaire est ouvert.
+
 ## [0.6.0] — 2027-01-01
 
 ### Ajouté

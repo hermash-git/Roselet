@@ -191,6 +191,15 @@ pub struct SyncPage {
     pub(crate) reverting: Option<u64>,
 }
 
+impl SyncPage {
+    /// Connexion au serveur en cours de saisie, que changer de section effacerait.
+    pub(crate) fn in_progress(&self) -> bool {
+        !matches!(self.step, Step::Address)
+            || self.wait.is_some()
+            || !(self.url.is_empty() && self.token.is_empty() && self.master.is_empty())
+    }
+}
+
 /// Police du terminal : propre à chaque machine, une police absente ici repasserait partout à
 /// celle par défaut.
 fn without_font(mut settings: Settings) -> Settings {

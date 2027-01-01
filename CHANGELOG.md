@@ -6,6 +6,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## [Unreleased]
 
+### Added
+
+- **Back and forward buttons of the mouse**: they go through the pages, tabs and settings sections you visited, like in a browser. Alt+← and Alt+→ do the same outside a terminal. They never close anything, and do nothing while a window or a form is open.
+
 ## [0.6.0] — 2027-01-01
 
 ### Added

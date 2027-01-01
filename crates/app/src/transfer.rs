@@ -286,6 +286,14 @@ pub struct TransferPage {
     import_message: Option<(String, bool)>,
 }
 
+impl TransferPage {
+    /// Saisie ou travail en cours, que changer de section effacerait.
+    pub(crate) fn in_progress(&self) -> bool {
+        let typed = [&self.password, &self.confirm, &self.master];
+        typed.iter().any(|t| !t.is_empty()) || self.exporting || self.import.is_some()
+    }
+}
+
 struct Import {
     path: PathBuf,
     password: Zeroizing<String>,

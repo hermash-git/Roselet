@@ -69,6 +69,7 @@ settings-shortcuts = Raccourcis clavier
 shortcut-new-tab = Nouvel onglet
 shortcut-close-tab = Fermer l'onglet
 shortcut-next-tab = Onglet suivant
+shortcut-history = Page précédente ou suivante (aussi boutons latéraux de la souris ; clavier : hors terminal)
 shortcut-copy = Copier la sélection
 shortcut-paste = Coller
 shortcut-lock = Verrouiller le trousseau

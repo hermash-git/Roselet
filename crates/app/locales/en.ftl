@@ -69,6 +69,7 @@ settings-shortcuts = Keyboard shortcuts
 shortcut-new-tab = New tab
 shortcut-close-tab = Close tab
 shortcut-next-tab = Next tab
+shortcut-history = Previous or next page (also the side buttons of the mouse; keyboard: not in a terminal)
 shortcut-copy = Copy selection
 shortcut-paste = Paste
 shortcut-lock = Lock the keychain
