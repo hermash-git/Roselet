@@ -71,13 +71,17 @@ Goal: the main screen, the one used most.
 - [v0.3] Terminal: show or hide the button bar.
 - [v0.3] Session logs: warning, "Log every session" switch, folder (Choose…, Default), file name template with an example, timestamps, new file after 10 / 50 / 100 / 500 MB.
 - [v0.4] Plugins: warning (a plugin is someone else’s program, isolated, sees no secret), plugin folder with "Refresh", one card per plugin (name, version, author, description, "Unofficial plugin" pill, status: to allow, changed, asks for new permissions, disabled, stopped, active), approval inline with a red "unofficial" box and one switch per permission, "Enabled" switch, per-permission revocation, "Remove approval"; refused folders listed with their reason.
-- [final]: accent colour, custom shortcuts, behaviour on close, backup and restore.
+- [v0.6] Import and export: export = file password twice, "Include the keychain secrets and SSH keys" switch (off by default, only with an open keychain, asks for the master password), "Export…"; import = "Choose a file…", its password, then a preview (hosts, folder settings, snippets: to add / identical / different; server keys; secrets), "Keep mine / Take the file's" when something differs, "Import settings too" (on by default only when the list is empty), "Import" or "Cancel". Everything typed or opened is cleared when the app locks or when another section is opened.
+- [v0.6] Synchronisation: without a keychain, a button creates or opens it. First machine = server address, token, then the synchronisation code to keep ("I have saved this code" must be ticked). Next machines = same address, their own token, that code, then a preview (hosts and snippets: to add here / to send / in common; elements that differ). In use: address, state written in words (up to date, in progress, waiting for the server, stopped with the reason), last time, "Sync now"; values set aside with "Take back" and "Discard"; the last 20 versions with "Go back to this one" (confirmed, for every machine); the code after the master password; "Stop syncing this machine" (confirmed).
+- [final]: accent colour, custom shortcuts, behaviour on close.
 - Layout: page with sections on the left.
 
-## 6. SSH key manager [final]
+## 6. SSH key manager
 
-- List: name, type (Ed25519, RSA), fingerprint, date.
-- Actions: generate, import, delete, copy the public key.
+- [v0.6] "SSH keys" card of the Keychain page (open keychain): name, type, fingerprint, hosts and folders using it; "Add a key…" (file, name, passphrase if the key has one), "Copy public key", "Remove" (off while a host or folder uses the key, asks for confirmation).
+- [v0.6] Host and folder forms, SSH key: "Where the key comes from" list = "A key file" or a stored key; with a locked keychain, a link opens it.
+- [v0.6] Connecting with a stored key and a locked keychain: the lock screen says which host needs it, then the connection goes on; "Continue without the keychain" cancels it.
+- [final] Generate a key.
 
 ## 7. SFTP browser [final]
 

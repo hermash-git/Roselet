@@ -68,7 +68,7 @@ pub enum VaultState {
     /// Coffre présent, secrets non déchiffrés.
     Locked,
     /// Secrets déchiffrés en mémoire (effacés quand la valeur est détruite).
-    Unlocked(Vault),
+    Unlocked(Box<Vault>),
 }
 
 impl VaultState {
@@ -90,6 +90,8 @@ pub struct LockScreen {
     /// Mot de passe affiché en clair (« Afficher », choix volontaire ; masqué à chaque
     /// nouveau verrouillage).
     pub show: bool,
+    /// Pourquoi le trousseau est demandé, si ce n'est pas un simple verrouillage.
+    pub reason: Option<String>,
 }
 
 impl LockScreen {
@@ -100,6 +102,7 @@ impl LockScreen {
             busy: false,
             can_skip,
             show: false,
+            reason: None,
         }
     }
 }
@@ -113,23 +116,31 @@ pub struct CreateVault {
     pub busy: bool,
 }
 
-/// Transmet un `Vault` (ni `Clone` ni `Debug` exposant) à travers un message, une seule fois.
-#[derive(Clone)]
-pub struct VaultHandoff(Arc<Mutex<Option<Vault>>>);
+/// Transmet une valeur secrète (ni `Clone` ni `Debug` exposant) à travers un message, une
+/// seule fois.
+pub struct Handoff<T>(Arc<Mutex<Option<T>>>);
 
-impl VaultHandoff {
-    fn new(vault: Vault) -> Self {
-        Self(Arc::new(Mutex::new(Some(vault))))
+pub type VaultHandoff = Handoff<Vault>;
+
+impl<T> Clone for Handoff<T> {
+    fn clone(&self) -> Self {
+        Self(Arc::clone(&self.0))
+    }
+}
+
+impl<T> Handoff<T> {
+    pub(crate) fn new(value: T) -> Self {
+        Self(Arc::new(Mutex::new(Some(value))))
     }
 
-    fn take(&self) -> Option<Vault> {
+    pub(crate) fn take(&self) -> Option<T> {
         self.0.lock().ok().and_then(|mut v| v.take())
     }
 }
 
-impl fmt::Debug for VaultHandoff {
+impl<T> fmt::Debug for Handoff<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("VaultHandoff(***)")
+        f.write_str("Handoff(***)")
     }
 }
 
@@ -142,6 +153,10 @@ pub struct SaveQueue {
 }
 
 impl SaveQueue {
+    pub fn busy(&self) -> bool {
+        self.saving
+    }
+
     /// Vrai s'il faut lancer une écriture maintenant.
     pub fn request(&mut self) -> bool {
         if self.saving {
@@ -180,7 +195,7 @@ pub enum VaultMessage {
 }
 
 /// Exécute une opération lente du coffre hors du fil de l'interface.
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     job: impl FnOnce() -> roselet_vault::Result<T> + Send + 'static,
 ) -> Result<T, String> {
     match tokio::task::spawn_blocking(job).await {
@@ -195,7 +210,7 @@ fn run_save(job: SaveJob) -> Task<Message> {
     })
 }
 
-fn master(value: &Zeroizing<String>) -> SecretString {
+pub(crate) fn master(value: &Zeroizing<String>) -> SecretString {
     SecretString::from(value.as_str().to_owned())
 }
 
@@ -359,6 +374,7 @@ impl App {
     }
 
     pub(crate) fn request_vault_save(&mut self) -> Task<Message> {
+        self.sync.touch();
         if !self.save_queue.request() {
             return Task::none();
         }
@@ -391,6 +407,15 @@ impl App {
         self.remembered.clear();
         self.remembered_actions.clear();
         self.remembered_sudo.clear();
+        self.after_unlock = None;
+        self.sync.abandon();
+        self.ssh_keys = Default::default();
+        self.refresh_form_inherited();
+        // Mots de passe saisis et fichier ouvert dans Réglages › Import et export.
+        if let Some(page) = &mut self.settings_page {
+            page.transfer = Default::default();
+            page.sync = Default::default();
+        }
         // Une invite de secret d'action fermée par le verrouillage arrête sa chaîne.
         if let Some(Modal::Secret(SecretPrompt {
             kind: SecretKind::Action { tab, .. },
@@ -447,12 +472,15 @@ impl App {
             }
             VaultMessage::Unlocked(Ok(handoff)) => {
                 if let Some(vault) = handoff.take() {
-                    self.vault = VaultState::Unlocked(vault);
+                    self.vault = VaultState::Unlocked(Box::new(vault));
                     self.lock_screen = None;
                     // L'activité n'est pas suivie sous l'écran de verrouillage : on repart de
                     // maintenant, sinon le coffre se reverrouillerait aussitôt.
                     self.last_activity = Instant::now();
-                    return self.forget_pending_secrets();
+                    self.refresh_form_inherited();
+                    let forgotten = self.forget_pending_secrets();
+                    let sync = self.start_sync();
+                    return Task::batch([forgotten, self.resume_after_unlock(), sync]);
                 }
             }
             VaultMessage::Unlocked(Err(error)) => {
@@ -467,6 +495,7 @@ impl App {
                 if self.lock_screen.as_ref().is_some_and(|s| s.can_skip) {
                     self.lock_screen = None;
                     self.last_activity = Instant::now();
+                    self.cancel_after_unlock();
                 }
             }
             VaultMessage::CreatePassword(value) => {
@@ -503,7 +532,7 @@ impl App {
             }
             VaultMessage::Created(Ok(handoff)) => {
                 if let Some(vault) = handoff.take() {
-                    self.vault = VaultState::Unlocked(vault);
+                    self.vault = VaultState::Unlocked(Box::new(vault));
                     self.create_vault = None;
                     self.notice = Some((t!("vault-created"), false));
                 }
@@ -520,6 +549,7 @@ impl App {
                 }
             }
             VaultMessage::Saved(result) => {
+                self.sync_saved(&result);
                 if let Err(error) = result {
                     self.notice = Some((t!("vault-not-saved", error = error.to_string()), true));
                 }
@@ -684,9 +714,15 @@ impl App {
             text(t!("vault-card-locked"))
                 .size(t.text.lock)
                 .color(c.text),
-            text(t!("vault-lock-prompt"))
-                .size(t.text.md)
-                .color(c.text_muted),
+            text(
+                screen
+                    .reason
+                    .clone()
+                    .unwrap_or_else(|| t!("vault-lock-prompt"))
+            )
+            .size(t.text.md)
+            .color(c.text_muted)
+            .center(),
             Space::new().height(t.spacing.x(1.0)),
             field,
         ]
@@ -905,9 +941,9 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("absent.age");
         // Un coffre réel coûterait ~1 s : on vérifie seulement le masquage du Debug.
-        let empty = VaultHandoff(Arc::new(Mutex::new(None)));
+        let empty: VaultHandoff = Handoff(Arc::new(Mutex::new(None)));
         assert!(empty.take().is_none());
-        assert_eq!(format!("{empty:?}"), "VaultHandoff(***)");
+        assert_eq!(format!("{empty:?}"), "Handoff(***)");
         assert!(!Vault::exists(&path));
     }
 }

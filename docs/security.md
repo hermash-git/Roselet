@@ -107,8 +107,10 @@ content is encrypted and authenticated with streaming **ChaCha20-Poly1305**. We 
 format, no nonce handling and no parameters: everything is delegated to age (specified
 format, recoverable with the `age`/`rage` tool). scrypt cost tuned by age for ~1 s:
 **1.2 s** measured here in release (`cargo run --release -p roselet-vault --example kdf_timing`).
-When opening, age refuses a cost more than 16 times the machine's (protection against a
-booby-trapped file).
+When opening, a cost above 2^22 (4 GiB of memory) is refused before any computation
+(protection against a booby-trapped file). This limit is fixed, and is the only setting we
+change: the one of age follows the speed measured at that moment, and could refuse an intact
+keychain on a very busy machine.
 
 ### File
 
@@ -117,7 +119,7 @@ rename), permissions **0600**. On Windows (`%APPDATA%\roselet\config\vault.age`)
 not exist: the file inherits the user profile's permissions (the user, SYSTEM and
 administrators only), which is equivalent to 0600; it is encrypted anyway. Same for
 `hosts.toml`. Decrypted content: TOML `version` + list of `host_id` / `secret` (passwords and
-passphrases only; private keys stay in their own files). Unreadable in a text editor: checked
+passphrases), plus the SSH keys you chose to store (see step 39 below). Unreadable in a text editor: checked
 by a test (no secret, field name or master password in the bytes).
 
 ### In memory
@@ -752,6 +754,139 @@ Tests: plugin (78) with recorded answers, `docker_link` for the followed POST (1
   forgotten at the next unlock, unless the host is back in the list.
 - Limit: a tick inherited **before** this version cannot be told from a chosen one. Check the hosts
   ticked in the Docker plugin's card once.
+
+## Encrypted export and import (38) — 2026-12-26, to be reviewed
+
+- **File**: age format with a password (scrypt), the same library and settings as the keychain.
+  At least 10 characters, typed twice. Written atomically, 0600 on Unix. Nothing readable without
+  the password, not even the number of hosts.
+- **Keychain secrets** leave only if the switch is turned on AND the master password is typed
+  again: an app left open must not give away every secret. The entries are checked again after
+  the "save as" dialog, because the app may have locked meanwhile.
+- **Never exported**: SSH key files (only their path is; keys stored in the keychain go with its
+  secrets, see step 39), master password,
+  plugins with their approvals and Docker ticks, log folder, local shell.
+- **Import**: 16 MB at most, preview before any write, copy of `hosts.toml` kept next to it
+  (`hosts.toml.<date>.bak`, no secret in it), nothing deleted. Items with small identifiers
+  (from before step 37) get new ones, so that a secret from the file never lands on another host.
+- **Trusted server keys**: added only for a host with no key here; a different key is never added
+  nor replaced, the connection asks as usual. Addresses that could write another line in
+  `known_hosts` are refused.
+- A damaged file is reported with a position, never with its content, which could be a secret.
+- Limits: the password protects the file for as long as it exists, so a weak one can be guessed
+  offline. A file made by someone else can bring addresses, logon commands and trusted keys: the
+  app says so before importing. With "Take the file's", a host whose address changes keeps its
+  saved password and its Docker ticks, as when it is edited by hand (its new server key still has
+  to be confirmed).
+
+## SSH keys in the keychain (39) — 2026-12-27, to be reviewed
+
+- A key is added from its file, on the Keychain page. The file is only read, never changed nor
+  deleted: keeping or removing it is up to you.
+- **The key is stored without its passphrase**, which is asked once and not kept: the keychain
+  protects the key (age, master password). Keeping both side by side would protect nothing more,
+  and the passphrase may be used elsewhere.
+- The private key is never shown. The page shows its name, type, fingerprint and users, and copies
+  the public key only.
+- Connecting needs an open keychain; if it is locked, the master password is asked and the
+  connection goes on. No automatic reconnection while it is locked. A stored key is parsed before
+  any network traffic.
+- `hosts.toml` holds only a random identifier (`stored-key`), never the key.
+- A key used by a host or a folder cannot be removed; an unreadable host list also blocks the
+  removal, since its users are then unknown.
+- **Older versions**: the keychain is written as format 2 while it holds at least one key (format 1
+  otherwise), and a host using one has a method older versions do not know. They refuse to open
+  these files instead of dropping the keys when saving.
+- **Export**: keys go only with the secrets, so only with the master password. On import the public
+  part is recomputed from the private key: a doctored file could otherwise show another public key,
+  which you would copy to your servers. A key already here is never replaced.
+- RSA keys, from a file or the keychain, are now signed with SHA-2 when the server announces it.
+  Before, they were signed with SHA-1, refused by OpenSSH since version 8.8.
+- Limits: while the keychain is open the keys are in memory in clear, like the other secrets; russh
+  and the TOML reader make copies that are not wiped. Whoever knows the master password and has the
+  file has the keys: prefer an SSH agent or a hardware key for the most sensitive servers.
+
+## Merging for synchronisation (40) — 2026-12-27, to be reviewed
+
+The calculation that the synchronisation (42) runs on each machine, with the keychain open. The
+network part is in the next section.
+
+- Three versions are compared: this machine, the server, and the last one they shared. A change made
+  on one side is taken. If both sides changed the same field, the server wins and **the value from
+  here is set aside in the keychain**, encrypted, to be taken back later. Set-aside values stay on
+  this machine.
+- Something deleted on one side but changed on the other is kept, with its secrets. A changed
+  password counts as a change of its host.
+- Address, port, protocol and serial settings move as one block: a password is never sent to a
+  server made of half of each side.
+- **An approved server key is never replaced nor removed** by a merge. A key from here is added only
+  for a server that has none there; a different key still blocks the connection.
+- A jump whose host is gone is never replaced by a direct connection: the connection is refused. If
+  two sides together make a loop, the jumps of the server are taken.
+- Never merged: plugin approvals and Docker access, master password, log folder, local shell.
+- **Old identifiers** (1, 2, 3…, before 0.4.2) are first replaced by random ones, so that two
+  machines cannot give the same number to two hosts. Secrets, jumps, buttons and Docker access
+  follow. The files are written in an order such that a power cut leaves every host with its own
+  secret.
+- Before that, `hosts.toml`, `vault.age` and `plugins.toml` are copied next to themselves
+  (`.bak`, dated). **The copy of the keychain still opens with the master password of that day**,
+  even if you change it later: delete it once everything works.
+- The keychain is written as format 2 while it holds set-aside values, so that an older version
+  refuses it instead of dropping them.
+
+## Synchronisation (42) — 2026-12-28, to be reviewed
+
+Off until a server is given in Settings › Sync. The server is
+[roselet-sync](https://github.com/hermash-git/roselet-sync), run by the user or by someone else.
+
+### What the server cannot do
+
+- **It cannot read the file.** The file is sealed here with age, by a **synchronisation code** made
+  at random on the first machine (128 bits, plus two check characters that catch a typing error).
+  The code never goes to the server. Without it, the file is lost: nobody can recover it.
+- **It cannot make a false file**: the code is a shared secret, not a public key. A file sealed with
+  something else is refused, and so is one whose scrypt cost is too high to be from Roselet.
+- **It cannot go back in time unnoticed.** The version number is also written inside the sealed
+  file. A number that does not match, or older than the last one seen here, stops the
+  synchronisation with a message; nothing is applied.
+
+### What stays possible
+
+- The server, or whoever takes it over, can delete the file, keep back the newest version, or show
+  different histories to different machines until they compare their versions. It knows the names of
+  the machines, the dates and the size of the file.
+- **A machine that has the code and a token can read and change everything**, like you. If it is
+  lost, revoke its token on the server and change the passwords that matter. The code itself cannot
+  be changed yet: to have a new one, stop synchronising everywhere and start again with an empty
+  space on the server.
+- A server key replaced on one machine is not replaced on the others: each one shows its own
+  warning and asks.
+
+### Connection
+
+- HTTPS only. Plain `http` is accepted for this machine alone (`localhost`, `127.0.0.1`), and then
+  never through a proxy. Redirections are not followed, so that the token goes nowhere else. An
+  address holding a password is refused.
+- One token per machine. The token and the code are kept in the keychain, never in a plain file.
+  Showing the code again asks for the master password.
+- Answers are bounded (16 MB for the file, 256 KB for the list) and checked before use.
+
+### On this machine
+
+- **Never with the keychain locked**: a file sent without its secrets would look like a deletion of
+  all of them. Locking drops the request in progress.
+- The first synchronisation of a machine shows what it will do before writing anything, and copies
+  `hosts.toml` and `vault.age` first (`.bak`, same warning as in section 40).
+- Writing order: keychain (with the values set aside), host list, settings, server keys, and last
+  `sync.age`, the last common version, sealed with the same code. A power cut in between only makes
+  the same merge happen again.
+- Open sessions are not touched. A result waits while a form is open.
+- Going back to an older version sends it as a **new** version, for every machine; the one it
+  replaces stays in the list (the server keeps 20). Synchronising stops with a confirmation: nothing
+  is deleted here nor on the server, and `sync.age` is removed.
+- A version of Roselet too old to know the format of the file stops, and sends nothing over it.
+- Never sent: what section 40 lists, the copies `.bak`, the values set aside, the terminal font, and
+  private keys that are not stored in the keychain.
 
 ## Data copied from SSHRUST to Roselet (36b) — 2026-12-26, to be reviewed
 

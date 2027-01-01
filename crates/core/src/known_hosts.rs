@@ -135,6 +135,107 @@ impl KnownHosts {
     }
 }
 
+/// Clé d'hôte approuvée, telle qu'elle part dans un export (étape 38).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KnownKey {
+    pub address: String,
+    pub port: u16,
+    pub key: PublicKey,
+}
+
+impl KnownHosts {
+    /// Clés approuvées dans le fichier de Roselet, hôtes en clair seulement (il n'en écrit pas
+    /// d'autres). Les fichiers en lecture seule ne sont pas exportés.
+    pub fn entries(&self) -> Result<Vec<KnownKey>> {
+        let text = match std::fs::read_to_string(&self.own) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => {
+                return Err(Error::KnownHosts {
+                    path: self.own.clone(),
+                    source: russh::keys::Error::IO(e),
+                });
+            }
+        };
+        let mut found = Vec::new();
+        for line in text.lines() {
+            let Some((hosts, key)) = line.trim().split_once(char::is_whitespace) else {
+                continue;
+            };
+            let Ok(key) = PublicKey::from_openssh(key.trim()) else {
+                continue;
+            };
+            found.extend(
+                hosts
+                    .split(',')
+                    .filter_map(parse_entry)
+                    .map(|(address, port)| KnownKey {
+                        address,
+                        port,
+                        key: key.clone(),
+                    }),
+            );
+        }
+        Ok(found)
+    }
+
+    /// Ajoute des clés venues d'un export, SEULEMENT pour les hôtes sans aucune clé ici : une
+    /// clé différente ou d'un autre type n'est ni ajoutée ni remplacée (la connexion demandera
+    /// à l'utilisateur, comme d'habitude). Renvoie (ajoutées, écartées).
+    pub fn merge(&self, keys: &[KnownKey]) -> Result<(usize, usize)> {
+        // D'après l'état d'AVANT l'import : un hôte peut arriver avec deux types de clé.
+        let mut fresh = Vec::new();
+        let mut refused = 0;
+        for known in keys {
+            if !is_plain_host(&known.address) {
+                refused += 1;
+                continue;
+            }
+            match self.check(&known.address, known.port, &known.key)? {
+                HostKeyStatus::Known => {}
+                HostKeyStatus::Unknown { other_types: false } => fresh.push(known),
+                HostKeyStatus::Unknown { .. } | HostKeyStatus::Changed { .. } => refused += 1,
+            }
+        }
+        let mut added = 0;
+        for known in fresh {
+            match self.check(&known.address, known.port, &known.key)? {
+                HostKeyStatus::Known => {}
+                HostKeyStatus::Unknown { .. } => {
+                    self.learn(&known.address, known.port, &known.key)?;
+                    added += 1;
+                }
+                // Le fichier lui-même donne deux clés du même type : la première suffit.
+                HostKeyStatus::Changed { .. } => refused += 1,
+            }
+        }
+        Ok((added, refused))
+    }
+}
+
+/// Adresse qui peut être écrite telle quelle dans `known_hosts` : ni espace ni retour à la
+/// ligne (elle ajouterait une autre entrée), ni caractère qui y a un sens (liste, motif, nom
+/// haché, marqueur, commentaire).
+fn is_plain_host(address: &str) -> bool {
+    !address.is_empty()
+        && address.len() <= 255
+        && address
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | ':' | '%'))
+}
+
+/// `hôte` ou `[hôte]:port` ; `None` pour un nom haché, un motif ou un marqueur.
+fn parse_entry(entry: &str) -> Option<(String, u16)> {
+    let (address, port) = match entry.strip_prefix('[') {
+        Some(rest) => {
+            let (address, port) = rest.rsplit_once("]:")?;
+            (address, port.parse().ok()?)
+        }
+        None => (entry, 22),
+    };
+    is_plain_host(address).then(|| (address.to_owned(), port))
+}
+
 /// Nom d'hôte tel qu'écrit dans `known_hosts` : `hôte` (port 22) ou `[hôte]:port`.
 fn host_entry(host: &str, port: u16) -> String {
     if port == 22 {
@@ -347,6 +448,71 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&openssh).unwrap(), openssh_lines);
         // L'ancienne clé reste chez OpenSSH, mais la clé remplacée dans Roselet fait foi.
         assert_eq!(kh.check("srv", 22, &key(ED)).unwrap(), HostKeyStatus::Known);
+    }
+
+    #[test]
+    fn exported_keys_only_fill_unknown_hosts() {
+        let from = format!(
+            "# commentaire\nweb.example ssh-ed25519 {ED}\n[10.0.0.2]:2222 ssh-ed25519 {ED_OTHER}\n{HASHED}\n*.example ssh-ed25519 {ED}\n"
+        );
+        let (from, ..) = setup(&from, "");
+        let keys = from.entries().unwrap();
+        let places: Vec<_> = keys.iter().map(|k| (k.address.as_str(), k.port)).collect();
+        assert_eq!(places, [("web.example", 22), ("10.0.0.2", 2222)]);
+
+        // Ici, 10.0.0.2 est déjà connu avec une AUTRE clé : elle reste.
+        let mine = format!("[10.0.0.2]:2222 ssh-ed25519 {ED}\n");
+        let (here, own, openssh) = setup(&mine, "");
+        assert_eq!(here.merge(&keys).unwrap(), (1, 1));
+        assert_eq!(
+            here.check("web.example", 22, &key(ED)).unwrap(),
+            HostKeyStatus::Known
+        );
+        assert!(matches!(
+            here.check("10.0.0.2", 2222, &key(ED_OTHER)).unwrap(),
+            HostKeyStatus::Changed { .. }
+        ));
+        assert_eq!(std::fs::read_to_string(&openssh).unwrap(), "");
+        let written = std::fs::read_to_string(&own).unwrap();
+        assert_eq!(here.merge(&keys).unwrap(), (0, 1), "deuxième import");
+        assert_eq!(std::fs::read_to_string(&own).unwrap(), written);
+
+        // Deux types de clé pour un hôte inconnu : les deux arrivent.
+        let both = [ED, ECDSA].map(|k| KnownKey {
+            address: "double".into(),
+            port: 22,
+            key: key(k),
+        });
+        assert_eq!(here.merge(&both).unwrap(), (2, 0));
+        // Un hôte connu ici par un seul type n'en reçoit pas un autre sans demander.
+        let other = KnownKey {
+            address: "web.example".into(),
+            port: 22,
+            key: key(ECDSA),
+        };
+        assert_eq!(here.merge(&[other]).unwrap(), (0, 1));
+    }
+
+    #[test]
+    fn an_exported_address_cannot_write_another_entry() {
+        let (here, own, _) = setup("", "");
+        for address in [
+            "a\nbanque.example",
+            "a,banque.example",
+            "*",
+            "@revoked",
+            "",
+            "#x",
+            "|1|a|b",
+        ] {
+            let trap = KnownKey {
+                address: address.into(),
+                port: 22,
+                key: key(ED),
+            };
+            assert_eq!(here.merge(&[trap]).unwrap(), (0, 1), "{address:?}");
+        }
+        assert!(!own.exists());
     }
 
     #[test]

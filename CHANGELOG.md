@@ -6,6 +6,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## [Unreleased]
 
+## [0.6.0] — 2027-01-01
+
+### Added
+
+- **Encrypted export and import** (Settings › Import and export): one `.roselet` file, protected by a password, with hosts, folders, snippets, tunnels, trusted server keys and settings, to open on another machine. Keychain secrets are added only if you ask and type the master password again. The import shows what will change first, never deletes anything and keeps a copy of the previous list.
+- **SSH keys in the keychain** (Keychain page): store a key once, choose it in several hosts or folders, and take it along in an export with the secrets. The key file is not changed. Once a key is stored, versions before this one refuse to open the keychain, so that they cannot lose it.
+- **Synchronisation between your machines, experimental** (Settings › Sync), through your own [roselet-sync](https://github.com/hermash-git/roselet-sync) server, which only keeps an encrypted file it cannot read. Hosts, folders, snippets, tunnels, settings, secrets and stored SSH keys follow by themselves while the keychain is open. If two machines change the same thing, the other value is set aside and can be taken back; the last 20 versions can be restored. Off until you give a server. Once it is on, versions before this one refuse to open the keychain.
+
+### Fixed
+
+- **Bold text in the terminal on Windows** was drawn with a proportional font, which left a gap between the prompt and the cursor. Installed fonts are now asked for the exact weights they have; one without a usable bold face shows bold text as normal text.
+- **The keychain is no longer called damaged on a very busy machine**: the limit on the cost of opening it is now fixed, instead of following the speed of the machine at that moment. Encryption and existing files do not change.
+- **Plugin pages open at the top**: changing tab, opening a card or a confirmation no longer keeps the scroll position of the page before, which could hide the question; going back finds the place you left.
+
 ## [0.5.0] — 2026-12-27
 
 ### Added

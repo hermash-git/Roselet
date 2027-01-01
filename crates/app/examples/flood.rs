@@ -13,7 +13,7 @@ use iced::widget::canvas::{self, Canvas, Geometry};
 use iced::{Element, Length, Rectangle, Renderer, Size, Subscription, Task, mouse, window};
 use roselet_app::fonts;
 use roselet_app::theme::Theme;
-use roselet_terminal::{CellMetrics, Engine, Screen, TerminalView, testdata};
+use roselet_terminal::{CellMetrics, Engine, Faces, Screen, TerminalView, testdata};
 
 const WINDOW: Size = Size::new(1100.0, 720.0);
 const FEED_BUDGET: Duration = Duration::from_millis(8);
@@ -135,7 +135,7 @@ fn stats(samples: &[Duration]) -> String {
 
 fn view(app: &Flood) -> Element<'_, Message> {
     Canvas::new(Timed {
-        view: TerminalView::new(&app.screen, app.metrics).font(fonts::MONO),
+        view: TerminalView::new(&app.screen, app.metrics).faces(Faces::new(fonts::MONO)),
         times: &app.draw_times,
     })
     .width(Length::Fill)
@@ -186,7 +186,7 @@ impl canvas::Program<Message> for Timed<'_> {
 }
 
 fn main() -> iced::Result {
-    let app = fonts::ALL
+    let app = fonts::all()
         .into_iter()
         .fold(iced::application(boot, update, view), |app, font| {
             app.font(font)

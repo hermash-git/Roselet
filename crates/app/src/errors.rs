@@ -13,6 +13,8 @@ use roselet_core::{
 };
 use roselet_vault::{MasterProblem, VaultError};
 
+use crate::sync_client::ServerError;
+use crate::sync_engine::SyncError;
 use crate::t;
 
 fn shown(path: &Path) -> String {
@@ -95,6 +97,7 @@ pub fn core(error: &Error) -> String {
             file = shown(path),
             error = source.to_string()
         ),
+        Error::StoredKey { source } => t!("err-stored-key", error = source.to_string()),
         Error::TunnelBind { addr, source } => t!(
             "err-tunnel-bind",
             addr = addr.as_str(),
@@ -288,12 +291,46 @@ pub fn import(error: &ImportError) -> String {
 }
 
 /// Erreur du trousseau.
+/// Échec d'une synchronisation.
+pub fn sync(error: &SyncError) -> String {
+    match error {
+        SyncError::Server(ServerError::Unreachable(detail)) => {
+            t!("err-sync-unreachable", error = detail.as_str())
+        }
+        SyncError::Server(ServerError::Refused) => t!("err-sync-refused"),
+        SyncError::Server(ServerError::Busy) => t!("err-sync-busy"),
+        SyncError::Server(ServerError::TooBig) => t!("err-sync-too-big"),
+        SyncError::Server(ServerError::NotRoselet) => t!("err-sync-not-roselet"),
+        SyncError::Server(ServerError::Failed(code)) => {
+            t!("err-sync-failed", code = code.to_string())
+        }
+        SyncError::WrongCode => t!("err-sync-wrong-code"),
+        SyncError::Damaged(detail) => t!("err-sync-damaged", error = detail.as_str()),
+        SyncError::Newer => t!("err-sync-newer"),
+        SyncError::WentBack { seen, found } => t!(
+            "err-sync-went-back",
+            seen = seen.to_string(),
+            found = found.to_string()
+        ),
+        SyncError::WrongNumber { announced, inside } => t!(
+            "err-sync-wrong-number",
+            announced = announced.to_string(),
+            inside = inside.to_string()
+        ),
+        SyncError::VersionGone => t!("err-sync-version-gone"),
+        SyncError::NotUnique => t!("err-sync-not-unique"),
+        SyncError::Crowded => t!("err-sync-crowded"),
+        SyncError::Local(text) => text.clone(),
+    }
+}
+
 pub fn vault(error: &VaultError) -> String {
     match error {
         VaultError::AlreadyExists(path) => t!("err-vault-exists", file = shown(path)),
         VaultError::NotFound(path) => t!("err-vault-not-found", file = shown(path)),
         VaultError::WrongPassword => t!("err-vault-wrong-password"),
         VaultError::Corrupted(detail) => t!("err-vault-corrupted", error = detail.as_str()),
+        VaultError::TooCostly(_) => t!("err-vault-too-costly"),
         VaultError::UnsupportedVersion(version) => {
             t!("err-vault-version", version = *version)
         }

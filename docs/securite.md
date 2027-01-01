@@ -110,8 +110,10 @@ le contenu chiffré et authentifié par **ChaCha20-Poly1305** en flux. Nous n'av
 format, ni gestion de nonces, ni paramètres : tout est délégué à age (format spécifié,
 récupérable avec l'outil `age`/`rage`). Coût scrypt réglé par age pour ~1 s : **1,2 s**
 mesuré ici en release (`cargo run --release -p roselet-vault --example kdf_timing`). À
-l'ouverture, age refuse un coût supérieur d'un facteur 16 à celui de la machine
-(protection contre un fichier piégé).
+l'ouverture, un coût supérieur à 2^22 (4 Gio de mémoire) est refusé avant tout calcul
+(protection contre un fichier piégé). Cette limite est fixe, et c'est le seul réglage que nous
+changeons : celle de age suit la vitesse mesurée à l'instant, et pouvait refuser un trousseau
+intact sur une machine très chargée.
 
 ### Fichier
 
@@ -120,7 +122,8 @@ renommage), droits **0600**. Sous Windows (`%APPDATA%\roselet\config\vault.age`)
 Unix n'existent pas : le fichier hérite des droits du profil utilisateur (l'utilisateur,
 SYSTEM et les administrateurs seulement), ce qui équivaut à 0600 ; il reste de toute façon
 chiffré. Même chose pour `hosts.toml`. Contenu déchiffré : TOML `version` + liste `host_id` / `secret`
-(mots de passe et passphrases uniquement ; les clés privées restent dans leurs fichiers).
+(mots de passe et passphrases), plus les clés SSH que vous choisissez d’y ranger (voir l’étape 39
+plus bas).
 Illisible dans un éditeur : vérifié par un test (ni secret, ni nom de champ, ni mot de passe
 maître dans les octets).
 
@@ -778,6 +781,148 @@ Tests : plugin (78) avec des réponses enregistrées, `docker_link` pour le POST
   prochain déverrouillage, sauf si l'hôte est revenu dans la liste.
 - Limite : une case héritée **avant** cette version ne se distingue pas d'une case choisie.
   Vérifiez une fois les hôtes cochés dans la carte du plugin Docker.
+
+## Export et import chiffrés (38) — 2026-12-26, à relire
+
+- **Fichier** : format age avec un mot de passe (scrypt), même bibliothèque et mêmes réglages que
+  le trousseau. 10 caractères au moins, saisis deux fois. Écriture atomique, 0600 sous Unix. Rien
+  n’est lisible sans le mot de passe, pas même le nombre d’hôtes.
+- **Secrets du trousseau** : ils ne partent que si l’interrupteur est allumé ET que le mot de passe
+  maître est retapé : une app laissée ouverte ne doit pas livrer tous les secrets. La saisie est
+  revérifiée après le dialogue « enregistrer sous », car l’app a pu se verrouiller entre-temps.
+- **Jamais exportés** : les fichiers de clé SSH (seulement leur chemin ; les clés rangées dans le
+  trousseau partent avec ses secrets, voir l’étape 39), le mot de passe maître, les plugins avec leurs autorisations et leurs cases Docker, le dossier des
+  journaux, le shell local.
+- **Import** : 16 Mo au plus, aperçu avant toute écriture, copie de `hosts.toml` gardée à côté
+  (`hosts.toml.<date>.bak`, sans aucun secret), rien n’est supprimé. Les éléments à petit
+  identifiant (d’avant l’étape 37) en reçoivent un nouveau : un secret du fichier n’arrive jamais
+  sur un autre hôte.
+- **Clés de serveur approuvées** : ajoutées seulement pour un hôte sans aucune clé ici ; une clé
+  différente n’est ni ajoutée ni remplacée, la connexion demande comme d’habitude. Une adresse qui
+  pourrait écrire une autre ligne dans `known_hosts` est refusée.
+- Un fichier abîmé est signalé par une position, jamais par son contenu, qui pourrait être un
+  secret.
+- Limites : le mot de passe protège le fichier aussi longtemps qu’il existe ; trop faible, il peut
+  être deviné hors ligne. Un fichier fait par quelqu’un d’autre peut apporter des adresses, des
+  commandes à la connexion et des clés approuvées : l’app le dit avant l’import. Avec « Prendre
+  ceux du fichier », un hôte dont l’adresse change garde son mot de passe enregistré et ses cases
+  Docker, comme quand on le modifie à la main (sa nouvelle clé de serveur reste à confirmer).
+
+## Clés SSH dans le trousseau (39) — 2026-12-27, à relire
+
+- Une clé s’ajoute depuis son fichier, page Trousseau. Le fichier est seulement lu, jamais modifié
+  ni supprimé : le garder ou l’effacer est votre choix.
+- **La clé est rangée sans sa passphrase**, demandée une fois et pas gardée : c’est le trousseau qui
+  protège la clé (age, mot de passe maître). Garder les deux côte à côte ne protégerait rien de
+  plus, et la passphrase sert peut-être ailleurs.
+- La clé privée n’est jamais affichée. La page montre son nom, son type, son empreinte et qui s’en
+  sert, et ne copie que la clé publique.
+- Se connecter demande un trousseau ouvert ; fermé, le mot de passe maître est demandé et la
+  connexion continue. Pas de reconnexion automatique tant qu’il est fermé. Une clé rangée est
+  vérifiée avant tout trafic réseau.
+- `hosts.toml` ne contient qu’un identifiant tiré au hasard (`stored-key`), jamais la clé.
+- Une clé utilisée par un hôte ou un dossier ne se supprime pas ; une liste d’hôtes illisible bloque
+  aussi la suppression, car on ne sait plus qui s’en sert.
+- **Versions plus anciennes** : le trousseau passe au format 2 tant qu’il contient une clé (format 1
+  sinon), et un hôte qui s’en sert a une méthode qu’elles ne connaissent pas. Elles refusent ces
+  fichiers au lieu de perdre les clés en réenregistrant.
+- **Export** : les clés ne partent qu’avec les secrets, donc avec le mot de passe maître. À l’import
+  la partie publique est recalculée depuis la clé privée : un fichier piégé pourrait sinon montrer
+  une autre clé publique, que vous copieriez sur vos serveurs. Une clé déjà là n’est jamais
+  remplacée.
+- Les clés RSA, d’un fichier ou du trousseau, sont maintenant signées en SHA-2 quand le serveur
+  l’annonce. Avant, elles l’étaient en SHA-1, qu’OpenSSH refuse depuis la version 8.8.
+- Limites : trousseau ouvert, les clés sont en clair en mémoire, comme les autres secrets ; russh et
+  le lecteur TOML en font des copies non effacées. Qui a le mot de passe maître et le fichier a les
+  clés : préférez un agent SSH ou une clé matérielle pour les serveurs les plus sensibles.
+
+## Fusion pour la synchronisation (40) — 2026-12-27, à relire
+
+C’est le calcul que la synchronisation (42) fait sur chaque machine, trousseau ouvert. La partie
+réseau est dans la section suivante.
+
+- Trois versions sont comparées : cette machine, le serveur, et la dernière qu’ils avaient en commun.
+  Un changement fait d’un seul côté est pris. Si les deux côtés ont changé le même champ, le serveur
+  gagne et **la valeur d’ici est mise de côté dans le trousseau**, chiffrée, pour être reprise. Les
+  valeurs mises de côté restent sur cette machine.
+- Un élément supprimé d’un côté et modifié de l’autre est gardé, avec ses secrets. Un mot de passe
+  changé compte comme une modification de son hôte.
+- Adresse, port, protocole et réglages série vont d’un seul bloc : un mot de passe ne part jamais
+  vers un serveur fait d’une moitié de chaque côté.
+- **Une clé de serveur approuvée n’est jamais remplacée ni retirée** par une fusion. Celle d’ici
+  s’ajoute seulement pour un serveur qui n’en a aucune là-bas ; une clé différente bloque toujours
+  la connexion.
+- Un rebond dont l’hôte a disparu n’est jamais remplacé par une connexion directe : la connexion est
+  refusée. Si les deux côtés réunis font une boucle, les rebonds du serveur sont pris.
+- Jamais fusionnés : autorisations de plugins et accès Docker, mot de passe maître, dossier des
+  journaux, shell local.
+- **Les anciens identifiants** (1, 2, 3…, d’avant la 0.4.2) sont d’abord remplacés par des nombres au
+  hasard, pour que deux machines ne donnent pas le même numéro à deux hôtes. Secrets, rebonds,
+  boutons et accès Docker suivent. Les fichiers sont écrits dans un ordre tel qu’une coupure laisse
+  chaque hôte avec son propre secret.
+- Avant cela, `hosts.toml`, `vault.age` et `plugins.toml` sont copiés à côté d’eux-mêmes (`.bak`,
+  datés). **La copie du trousseau s’ouvre toujours avec le mot de passe maître de ce jour-là**, même
+  si vous le changez ensuite : supprimez-la une fois que tout marche.
+- Le trousseau est écrit au format 2 tant qu’il contient des valeurs mises de côté : une version plus
+  ancienne le refuse au lieu de les perdre.
+
+## Synchronisation (42) — 2026-12-28, à relire
+
+Éteinte tant qu’aucun serveur n’est donné dans Réglages › Synchronisation. Le serveur est
+[roselet-sync](https://github.com/hermash-git/roselet-sync), hébergé par l’utilisateur ou par
+quelqu’un d’autre.
+
+### Ce que le serveur ne peut pas faire
+
+- **Il ne peut pas lire le fichier.** Celui-ci est scellé ici avec age, par un **code de
+  synchronisation** tiré au hasard sur la première machine (128 bits, plus deux caractères de
+  contrôle qui repèrent une faute de frappe). Le code ne va jamais au serveur. Sans lui, le fichier
+  est perdu : personne ne peut le récupérer.
+- **Il ne peut pas fabriquer un faux fichier** : le code est un secret partagé, pas une clé publique.
+  Un fichier scellé autrement est refusé, de même qu’un fichier au coût scrypt trop élevé pour venir
+  de Roselet.
+- **Il ne peut pas revenir en arrière sans que cela se voie.** Le numéro de version est aussi écrit
+  dans le fichier scellé. Un numéro qui ne correspond pas, ou plus ancien que le dernier vu ici,
+  arrête la synchronisation avec un message ; rien n’est appliqué.
+
+### Ce qui reste possible
+
+- Le serveur, ou qui en prend le contrôle, peut supprimer le fichier, retenir la dernière version, ou
+  montrer des histoires différentes à des machines différentes tant qu’elles ne comparent pas leurs
+  versions. Il connaît le nom des machines, les dates et la taille du fichier.
+- **Une machine qui a le code et un jeton peut tout lire et tout changer**, comme vous. Si elle est
+  perdue, révoquez son jeton sur le serveur et changez les mots de passe importants. Le code lui-même
+  ne peut pas encore être changé : pour en avoir un nouveau, arrêtez la synchronisation partout et
+  recommencez avec un espace vide sur le serveur.
+- Une clé de serveur remplacée sur une machine ne l’est pas sur les autres : chacune montre sa propre
+  alerte et demande.
+
+### Connexion
+
+- HTTPS seulement. `http` n’est accepté que vers cette machine (`localhost`, `127.0.0.1`), et alors
+  jamais par un proxy. Les redirections ne sont pas suivies, pour que le jeton n’aille nulle part
+  ailleurs. Une adresse qui contient un mot de passe est refusée.
+- Un jeton par machine. Le jeton et le code sont gardés dans le trousseau, jamais dans un fichier en
+  clair. Réafficher le code demande le mot de passe maître.
+- Les réponses sont bornées (16 Mo pour le fichier, 256 Ko pour la liste) et vérifiées avant usage.
+
+### Sur cette machine
+
+- **Jamais trousseau verrouillé** : un fichier envoyé sans ses secrets passerait pour leur
+  suppression à tous. Le verrouillage abandonne la demande en cours.
+- La première synchronisation d’une machine montre ce qu’elle va faire avant d’écrire quoi que ce
+  soit, et copie d’abord `hosts.toml` et `vault.age` (`.bak`, même avertissement qu’en section 40).
+- Ordre d’écriture : trousseau (avec les valeurs mises de côté), liste d’hôtes, réglages, clés de
+  serveur, et en dernier `sync.age`, la dernière version commune, scellée avec le même code. Une
+  coupure entre deux fait seulement refaire la même fusion.
+- Les sessions ouvertes ne sont pas touchées. Un résultat attend tant qu’un formulaire est ouvert.
+- Revenir à une ancienne version l’envoie comme une **nouvelle** version, pour toutes les machines ;
+  celle qu’elle remplace reste dans la liste (le serveur en garde 20). Arrêter la synchronisation se
+  confirme : rien n’est supprimé ici ni sur le serveur, et `sync.age` est retiré.
+- Une version de Roselet trop ancienne pour connaître le format du fichier s’arrête et n’envoie rien
+  par-dessus.
+- Jamais envoyés : ce que liste la section 40, les copies `.bak`, les valeurs mises de côté, la police
+  du terminal, et les clés privées qui ne sont pas rangées dans le trousseau.
 
 ## Données copiées de SSHRUST vers Roselet (36b) — 2026-12-26, à relire
 

@@ -246,6 +246,7 @@ impl App {
             && !self.probing.contains(&host_id)
             && !self.chain_pending(host_id)
             && self.modal.is_none()
+            && self.after_unlock.is_none()
     }
 
     /// Termine toutes les demandes d'une connexion et la ferme.

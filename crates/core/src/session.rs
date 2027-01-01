@@ -63,6 +63,8 @@ pub enum Auth {
         path: PathBuf,
         passphrase: Option<Zeroizing<String>>,
     },
+    /// Clé rangée dans le trousseau, au format OpenSSH et sans passphrase.
+    StoredKey(Zeroizing<String>),
     /// Agent SSH : les clés privées restent dans l'agent, qui signe à notre place.
     /// `socket` : chemin de l'agent ; `None` = variable `SSH_AUTH_SOCK` (Unix uniquement).
     Agent {
@@ -80,6 +82,7 @@ impl fmt::Debug for Auth {
                 .field("path", path)
                 .field("passphrase", &passphrase.as_ref().map(|_| "***"))
                 .finish(),
+            Self::StoredKey(_) => f.write_str("StoredKey(***)"),
             Self::Agent { socket } => f.debug_struct("Agent").field("socket", socket).finish(),
         }
     }
@@ -214,6 +217,10 @@ impl Session {
             }
             Auth::Key { path, passphrase } => {
                 let key = load_key(path, passphrase.as_ref().map(|p| p.as_str()))?;
+                authenticate_with_key(target, key, options, route).await
+            }
+            Auth::StoredKey(private) => {
+                let key = crate::stored_key::parse(private)?;
                 authenticate_with_key(target, key, options, route).await
             }
             Auth::Agent { socket } => {
@@ -592,7 +599,7 @@ pub fn key_needs_passphrase(path: &Path) -> Result<bool> {
     }
 }
 
-fn load_key(path: &Path, passphrase: Option<&str>) -> Result<russh::keys::PrivateKey> {
+pub(crate) fn load_key(path: &Path, passphrase: Option<&str>) -> Result<russh::keys::PrivateKey> {
     // Limite connue : russh lit le fichier de clé dans un `String` interne non effacé.
     use russh::keys::{Error as KeyError, ssh_key};
     russh::keys::load_secret_key(path, passphrase).map_err(|source| match source {
@@ -853,7 +860,8 @@ mod tests {
         };
         let agent = Auth::Agent { socket: None };
         assert_eq!(format!("{agent:?}"), "Agent { socket: None }");
-        for auth in [password, key, agent] {
+        let stored = Auth::StoredKey(Zeroizing::new("hunter2".into()));
+        for auth in [password, key, stored, agent] {
             assert!(!format!("{auth:?}").contains("hunter2"));
         }
     }

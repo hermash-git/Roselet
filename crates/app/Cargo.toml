@@ -22,6 +22,7 @@ serde.workspace = true
 toml.workspace = true
 rfd.workspace = true
 fontdb.workspace = true
+ttf-parser.workspace = true
 png.workspace = true
 webbrowser.workspace = true
 ureq.workspace = true
@@ -36,7 +37,6 @@ regex-automata.workspace = true
 [dev-dependencies]
 # `time` : délais des tests contre le serveur SSH local (tokio est déjà une dépendance).
 tokio = { workspace = true, features = ["macros", "rt", "time"] }
-ttf-parser.workspace = true
 # Test série de bout en bout : paire de pseudo-terminaux (déjà dans l’arbre via le cœur).
 serialport.workspace = true
 # Signatures minisign de test (installation de plugins depuis un faux GitHub local).

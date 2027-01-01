@@ -10,7 +10,7 @@ use roselet_app::app::{App, WINDOW};
 use roselet_app::fonts;
 
 fn main() -> iced::Result {
-    fonts::ALL
+    fonts::all()
         .into_iter()
         .fold(
             iced::application(App::boot, App::update, App::view),

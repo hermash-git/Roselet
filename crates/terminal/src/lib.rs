@@ -18,5 +18,5 @@ pub use mouse::{
     MouseAction, MouseButton, MouseEncoding, MouseProtocol, MouseTracking, encode_mouse,
 };
 pub use search::{MAX_MATCHES, SearchStatus};
-pub use widget::{CellMetrics, TerminalEvent, TerminalView};
+pub use widget::{CellMetrics, Faces, TerminalEvent, TerminalView};
 pub mod testdata;

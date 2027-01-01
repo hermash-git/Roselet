@@ -3,7 +3,7 @@
 use iced::widget::{Space, button, column, container, pick_list, row, scrollable, text};
 use iced::{Alignment, Background, Border, Color, Element, Length, Task};
 use roselet_core::Zeroizing;
-use roselet_terminal::CellMetrics;
+use roselet_terminal::{CellMetrics, Faces};
 use roselet_vault::check_master;
 use roselet_vault::secrecy::SecretString;
 
@@ -16,6 +16,7 @@ use crate::settings::{
 };
 use crate::t;
 use crate::theme::Theme;
+use crate::transfer::{TransferMsg, TransferPage};
 use crate::{fonts, ui};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -26,6 +27,8 @@ pub enum Section {
     Highlighting,
     Logging,
     Security,
+    Transfer,
+    Sync,
     Updates,
     Plugins,
 }
@@ -44,7 +47,7 @@ pub enum SettingsMsg {
     FontMeasured {
         family: String,
         size: u16,
-        metrics: Option<CellMetrics>,
+        measured: Option<(CellMetrics, Faces)>,
     },
     MasterCurrent(String),
     MasterNew(String),
@@ -62,6 +65,7 @@ pub enum SettingsMsg {
     LogDefaultDir,
     Preset(Preset, bool),
     Rule(RuleEdit),
+    Transfer(TransferMsg),
 }
 
 /// État de l'écran (champs du changement de mot de passe maître effacés à la fermeture).
@@ -76,6 +80,8 @@ pub struct SettingsPage {
     pub master_message: Option<(String, bool)>,
     /// Règle de surlignage en cours de saisie.
     pub rule_draft: RuleDraft,
+    pub transfer: TransferPage,
+    pub sync: crate::sync_app::SyncPage,
 }
 
 /// Raccourcis affichés dans les réglages (ceux que l'application gère vraiment).
@@ -131,19 +137,19 @@ impl App {
         Task::perform(
             async move {
                 let name = family.clone();
-                let metrics = tokio::task::spawn_blocking(move || {
+                let measured = tokio::task::spawn_blocking(move || {
                     fonts::measure_family(&name, f32::from(size))
                 })
                 .await
                 .ok()
                 .flatten();
-                (family, size, metrics)
+                (family, size, measured)
             },
-            |(family, size, metrics)| {
+            |(family, size, measured)| {
                 Message::Settings(SettingsMsg::FontMeasured {
                     family,
                     size,
-                    metrics,
+                    measured,
                 })
             },
         )
@@ -153,9 +159,16 @@ impl App {
         match message {
             SettingsMsg::Section(section) => {
                 if let Some(page) = &mut self.settings_page {
+                    if section != Section::Transfer {
+                        page.transfer = TransferPage::default();
+                    }
+                    if section != Section::Sync {
+                        page.sync = Default::default();
+                    }
                     page.section = section;
                 }
             }
+            SettingsMsg::Transfer(message) => return self.transfer_update(message),
             SettingsMsg::Language(choice) => {
                 self.settings.language = choice;
                 i18n::set(choice.resolve());
@@ -176,9 +189,11 @@ impl App {
             SettingsMsg::FontMeasured {
                 family,
                 size,
-                metrics,
-            } => match metrics {
-                Some(metrics) => self.apply_terminal_font(&family, size, metrics),
+                measured,
+            } => match measured {
+                Some((metrics, faces)) => {
+                    self.apply_terminal_font(&family, size, metrics, faces);
+                }
                 None => {
                     self.error(t!(
                         "settings-font-unreadable",
@@ -186,7 +201,7 @@ impl App {
                         default = DEFAULT_FONT
                     ));
                     let metrics = fonts::terminal_metrics(f32::from(size));
-                    self.apply_terminal_font(DEFAULT_FONT, size, metrics);
+                    self.apply_terminal_font(DEFAULT_FONT, size, metrics, Faces::new(fonts::MONO));
                 }
             },
             SettingsMsg::AutoLock(minutes) => {
@@ -344,6 +359,8 @@ impl App {
             item(t!("settings-section-highlighting"), Section::Highlighting),
             item(t!("settings-section-logging"), Section::Logging),
             item(t!("settings-section-security"), Section::Security),
+            item(t!("settings-section-transfer"), Section::Transfer),
+            item(t!("settings-section-sync"), Section::Sync),
             item(t!("settings-section-updates"), Section::Updates),
             item(t!("settings-section-plugins"), Section::Plugins),
         ]
@@ -356,6 +373,8 @@ impl App {
             Section::Highlighting => self.highlighting_section(page),
             Section::Logging => self.logging_section(),
             Section::Security => self.security_section(page),
+            Section::Transfer => self.transfer_section(&page.transfer),
+            Section::Sync => self.sync_section(&page.sync),
             Section::Updates => self.updates_section(),
             Section::Plugins => self.plugins_settings_link(),
         };
@@ -388,7 +407,7 @@ impl App {
             .into()
     }
 
-    fn heading<'a>(&'a self, title: String, hint: String) -> Element<'a, Message> {
+    pub(crate) fn heading<'a>(&'a self, title: String, hint: String) -> Element<'a, Message> {
         let t = &self.theme;
         column![
             text(title).size(t.text.xl).color(t.colors.text),
@@ -398,7 +417,7 @@ impl App {
         .into()
     }
 
-    fn label<'a>(&self, label: String) -> Element<'a, Message> {
+    pub(crate) fn label<'a>(&self, label: String) -> Element<'a, Message> {
         text(label)
             .size(self.theme.text.md)
             .color(self.theme.colors.text_muted)
@@ -663,7 +682,7 @@ impl App {
         let c = t.colors;
         let palette = t.ansi;
         let size = f32::from(self.settings.terminal_font_size);
-        let font = self.terminal_font;
+        let font = self.terminal_faces.normal;
         let line = |s: String, color: Color| text(s).font(font).size(size).color(color);
         let (cw, ch) = (self.metrics.width, self.metrics.height);
         let (cursor_w, cursor_h) = match self.settings.cursor {

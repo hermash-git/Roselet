@@ -4249,7 +4249,7 @@ dependencies = [
 
 [[package]]
 name = "roselet-app"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "directories",
  "fluent-bundle",
@@ -4279,7 +4279,7 @@ dependencies = [
 
 [[package]]
 name = "roselet-core"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "alacritty_terminal",
  "crossterm",
@@ -4298,7 +4298,7 @@ dependencies = [
 
 [[package]]
 name = "roselet-plugin"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "blake2",
  "ed25519-dalek",
@@ -4316,7 +4316,7 @@ dependencies = [
 
 [[package]]
 name = "roselet-plugin-api"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -4331,7 +4331,7 @@ dependencies = [
 
 [[package]]
 name = "roselet-plugin-sdk"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "roselet-plugin-api",
  "serde_json",
@@ -4346,7 +4346,7 @@ dependencies = [
 
 [[package]]
 name = "roselet-terminal"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "alacritty_terminal",
  "iced",
@@ -4357,9 +4357,10 @@ dependencies = [
 
 [[package]]
 name = "roselet-vault"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "age",
+ "rand",
  "serde",
  "thiserror 2.0.21",
  "toml 1.2.3+spec-1.1.0",

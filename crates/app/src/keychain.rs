@@ -1,6 +1,6 @@
 //! Page Trousseau (partie v1 de la maquette) : état, verrouillage, secrets enregistrés.
 
-use iced::widget::{Space, column, container, row, text};
+use iced::widget::{Space, column, container, row, scrollable, text};
 use iced::{Alignment, Element, Length};
 use roselet_core::HostAuth;
 
@@ -67,14 +67,17 @@ impl App {
                     row![state, summary]
                         .spacing(t.spacing.x(2.5))
                         .height(Length::Shrink),
+                    self.ssh_keys_card(),
                     self.secrets_card(),
                 ]
                 .spacing(t.spacing.x(2.5))
                 .into()
             }
         };
-        container(column![header, body].spacing(t.spacing.x(3.0)))
+        let page = container(column![header, body].spacing(t.spacing.x(3.0)))
             .padding([t.spacing.x(3.5), t.spacing.x(4.0)])
+            .width(Length::Fill);
+        scrollable(page)
             .width(Length::Fill)
             .height(Length::Fill)
             .into()

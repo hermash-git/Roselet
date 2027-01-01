@@ -24,6 +24,7 @@ use roselet_plugin::{
 use crate::app::{App, Message, Page};
 use crate::editor::{Edit, Editors};
 use crate::plugin_install::{self, Fetched, FetchedList, Trust};
+use crate::plugin_scroll::{self, PageScroll};
 use crate::t;
 
 /// Refus gardés par plugin (les plus récents).
@@ -61,6 +62,8 @@ pub struct Run {
     pub inputs: HashMap<String, String>,
     /// Éditeurs de texte de la page (API 0.5).
     pub editors: Editors,
+    /// Défilement de la page.
+    pub scroll: PageScroll,
     /// Raison de l'arrêt (traduite).
     pub stopped: Option<String>,
     /// Demandes refusées, les plus récentes à la fin (traduites).
@@ -148,6 +151,8 @@ pub enum PluginMsg {
     Ui(usize, UiEvent),
     /// Geste dans un éditeur de la page (entrée, élément).
     Edit(usize, String, Edit),
+    /// Page défilée jusque-là.
+    Scrolled(usize, f32),
     Rescan,
     Ask(usize),
     AskPermission(Permission, bool),
@@ -445,6 +450,15 @@ impl PluginsState {
         }
     }
 
+    /// Identifiants d'hôtes remplacés : plugins relancés avec leurs nouveaux hôtes permis.
+    pub(crate) fn replace_approvals(&mut self, approvals: Approvals) {
+        self.approvals = Ok(approvals);
+        for index in 0..self.entries.len() {
+            self.refresh(index);
+            self.restart(index);
+        }
+    }
+
     /// Hôte supprimé : retiré des accès Docker ; les plugins concernés sont relancés (leurs
     /// hôtes permis sont donnés au démarrage).
     pub(crate) fn forget_docker_host(&mut self, host: u64) -> std::io::Result<()> {
@@ -693,6 +707,12 @@ impl App {
             }
             PluginMsg::Tailscale(index, generation, id, result) => {
                 self.tailscale_done(index, generation, id, result);
+            }
+            PluginMsg::Scrolled(index, y) => {
+                let entry = self.plugins.entries.get_mut(index);
+                if let Some(run) = entry.and_then(|e| e.run.as_mut()) {
+                    run.scroll.moved(y);
+                }
             }
             PluginMsg::Ui(index, event) => {
                 if let UiEvent::Input { id, value } = &event
@@ -1265,8 +1285,11 @@ impl App {
                     after.is_some() && before == after
                 });
                 let placed = run.editors.sync(&view);
+                let scroll = run.scroll.show(&view);
                 run.view = Some(view);
-                return Task::batch(placed.iter().map(|id| run.editors.place(index, id, free)));
+                let places = placed.iter().map(|id| run.editors.place(index, id, free));
+                let scroll = scroll.map(|y| plugin_scroll::scroll_to(index, y));
+                return Task::batch(scroll.into_iter().chain(places));
             }
             PluginEvent::Output(Output::Refused { request, reason }) => {
                 run.refusals.push_back(t!(

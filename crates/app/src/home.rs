@@ -437,7 +437,7 @@ impl App {
         let online = self.host_online(host.id);
         let auth = match host.auth {
             HostAuth::Password | HostAuth::Inherit => t!("auth-password"),
-            HostAuth::Key { .. } => t!("auth-key"),
+            HostAuth::Key { .. } | HostAuth::StoredKey { .. } => t!("auth-key"),
             HostAuth::Agent => t!("auth-agent"),
         };
         let (status, status_color) = match (online, host.last_connected) {

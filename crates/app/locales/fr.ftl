@@ -39,6 +39,7 @@ settings-subtitle = Les changements s'appliquent immédiatement et sont enregist
 settings-section-appearance = Apparence
 settings-section-terminal = Terminal
 settings-section-security = Sécurité
+settings-section-transfer = Import et export
 settings-section-updates = Mises à jour
 settings-language = Langue
 settings-language-hint = Langue de l'interface. « Système » suit la langue de votre ordinateur.
@@ -106,7 +107,7 @@ auto-lock-status =
         [60] Verrouillage automatique après 1 h d'inactivité
        *[other] Verrouillage automatique après { $minutes } min d'inactivité
     }
-keychain-subtitle = Mots de passe et passphrases chiffrés localement (age, scrypt), protégés par votre mot de passe maître.
+keychain-subtitle = Mots de passe, passphrases et clés SSH chiffrés localement (age, scrypt), protégés par votre mot de passe maître.
 keychain-absent = Aucun trousseau
 keychain-absent-detail = Créez un trousseau pour ne plus retaper vos mots de passe et passphrases. Sans lui, ils sont demandés à chaque connexion.
 keychain-locked-detail = Les secrets enregistrés restent chiffrés tant que le trousseau est verrouillé.
@@ -133,7 +134,7 @@ vault-unlock = Déverrouiller
 vault-unlocking = Déverrouillage…
 vault-lock-prompt = Saisissez votre mot de passe maître pour continuer.
 vault-skip = Continuer sans le trousseau
-vault-local-only = Vos secrets sont chiffrés localement (age, scrypt). Rien ne quitte cet appareil.
+vault-local-only = Vos secrets sont chiffrés sur cet appareil (age, scrypt).
 common-ok = Valider
 common-delete = Supprimer
 # Texte cité (nom d'hôte, de fichier…).
@@ -666,6 +667,7 @@ err-vault-exists = un trousseau existe déjà ({ $file })
 err-vault-not-found = aucun trousseau ({ $file })
 err-vault-wrong-password = mot de passe maître incorrect
 err-vault-corrupted = trousseau endommagé ou modifié : { $error }
+err-vault-too-costly = ouverture refusée : ce fichier demande beaucoup plus de calcul que ceux de Roselet
 err-vault-version = format de trousseau non pris en charge (version { $version })
 err-vault-io = lecture ou écriture du trousseau { $file } impossible : { $error }
 err-vault-encrypt = chiffrement impossible : { $error }
@@ -1076,3 +1078,196 @@ app-session-ended-title = Session terminée
 local-ended = Le shell local s’est arrêté.
 local-ended-code = Le shell local s’est arrêté (code { $code }).
 local-restart = Relancer
+
+## Réglages › Import et export
+
+transfer-export-title = Exporter
+transfer-export-hint = Un fichier chiffré avec vos hôtes, dossiers, snippets, tunnels, clés de serveur approuvées et réglages, à ouvrir sur une autre machine. Vos fichiers de clé SSH et vos plugins n'en font pas partie ; les clés SSH du trousseau partent avec ses secrets.
+transfer-password = Mot de passe du fichier ({ $min } caractères minimum)
+transfer-with-secrets = Ajouter les secrets et les clés SSH du trousseau
+transfer-secrets-warning = Le fichier contiendra tous vos mots de passe et les clés SSH du trousseau : qui a le fichier et son mot de passe a tout. Retapez votre mot de passe maître pour confirmer.
+transfer-secrets-closed = Les secrets du trousseau ne partent pas. Pour les ajouter, ouvrez d'abord le trousseau.
+transfer-export = Exporter…
+transfer-exporting = Export en cours…
+transfer-exported = Export enregistré : { $file }
+transfer-file-kind = Export Roselet
+transfer-import-title = Importer
+transfer-import-hint = Rien n'est supprimé, et rien n'est écrit avant que vous ayez vu ce qui va changer.
+transfer-choose = Choisir un fichier…
+transfer-file-password = Mot de passe du fichier
+transfer-open = Ouvrir
+transfer-opening = Ouverture…
+transfer-unreadable = Impossible de lire { $file } : { $error }
+transfer-too-big = Ce fichier dépasse { $size } Mo : ce n'est pas un export de Roselet.
+transfer-wrong-password = Mot de passe du fichier incorrect.
+transfer-damaged = Ce fichier n'est pas un export de Roselet, ou il est endommagé : { $error }
+transfer-newer = Ce fichier vient d'une version plus récente de Roselet : mettez l'application à jour.
+transfer-counts = { $added } à ajouter · { $same } identiques · { $different } différents
+transfer-hosts = Hôtes
+transfer-folders = Réglages de dossier
+transfer-snippets = Snippets
+transfer-server-keys = Clés de serveur
+transfer-secrets = Secrets
+transfer-conflict = Quand un élément existe des deux côtés avec un contenu différent
+transfer-keep-mine = Garder les miens
+transfer-take-theirs = Prendre ceux du fichier
+transfer-with-settings = Importer aussi les réglages (langue, thème, police, surlignage…)
+transfer-open-keychain = Le trousseau n'est pas ouvert : les secrets de ce fichier ne seront pas importés. Ouvrez-le, ou importez le même fichier une deuxième fois plus tard.
+transfer-key-files =
+    { $count ->
+        [one] { $count } hôte ou dossier utilise un fichier de clé SSH, qui n'est pas dans l'export : copiez-le vous-même.
+       *[other] { $count } hôtes ou dossiers utilisent un fichier de clé SSH, qui n'est pas dans l'export : copiez-les vous-même.
+    }
+transfer-dropped-jumps = Rebond non repris (absent du fichier, ou boucle) : { $names }
+transfer-own-file = N'importez qu'un fichier que vous avez exporté vous-même : il peut contenir des adresses de serveurs et des commandes envoyées à la connexion.
+transfer-import = Importer
+transfer-imported =
+    { $hosts ->
+        [0] Import terminé : rien de nouveau à ajouter.
+        [one] Import terminé : { $hosts } élément ajouté.
+       *[other] Import terminé : { $hosts } éléments ajoutés.
+    }
+transfer-replaced =
+    { $count ->
+        [one] { $count } élément remplacé par celui du fichier.
+       *[other] { $count } éléments remplacés par ceux du fichier.
+    }
+transfer-imported-secrets =
+    { $count ->
+        [one] { $count } secret rangé dans le trousseau.
+       *[other] { $count } secrets rangés dans le trousseau.
+    }
+transfer-backup = Copie de votre liste d'avant : { $file }
+transfer-backup-failed = Rien n'a été importé : la copie de votre liste a échoué ({ $error }).
+
+# Clés SSH du trousseau (étape 39)
+err-stored-key = clé SSH du trousseau illisible : { $error }
+vault-lock-for-key = La clé SSH de « { $name } » est dans le trousseau : saisissez votre mot de passe maître pour vous connecter.
+ssh-key-missing = La clé SSH choisie pour « { $name } » n'est pas dans ce trousseau : ajoutez-la depuis la page Trousseau, puis choisissez-la dans l'hôte ou son dossier.
+form-key-source = Origine de la clé
+form-key-file = Un fichier de clé
+form-key-locked = Clé du trousseau (trousseau fermé)
+form-key-gone = Clé absente du trousseau
+form-open-keychain = Ouvrir le trousseau pour voir ses clés
+form-no-stored-key = Vous pouvez aussi ranger une clé dans le trousseau, depuis la page Trousseau : elle suivra vos exports.
+form-stored-key-hint = La clé est lue dans le trousseau, qui doit être ouvert pour se connecter. Aucune passphrase n'est demandée.
+ssh-keys-title = Clés SSH
+ssh-keys-none = Aucune clé rangée. Une clé du trousseau peut servir à plusieurs hôtes et suit vos exports avec les secrets.
+ssh-key-add = Ajouter une clé…
+ssh-key-name = Nom de la clé
+ssh-key-passphrase = Passphrase de la clé
+ssh-key-add-hint = Le fichier d'origine n'est ni modifié ni supprimé. La passphrase sert une seule fois et n'est pas gardée : c'est le trousseau qui protège la clé.
+ssh-key-save = Ranger dans le trousseau
+ssh-key-reading = Lecture…
+ssh-key-name-required = Donnez un nom à la clé.
+ssh-key-name-taken = Une clé s'appelle déjà « { $name } ».
+ssh-key-passphrase-required = Cette clé est protégée : saisissez sa passphrase.
+ssh-key-already = Cette clé est déjà dans le trousseau, sous le nom « { $name } ».
+ssh-key-added = Clé « { $name } » rangée dans le trousseau.
+ssh-key-copied = Clé publique de « { $name } » copiée.
+ssh-key-copy-public = Copier la clé publique
+ssh-key-unused = Utilisée par aucun hôte
+ssh-key-used-by = Utilisée par : { $names }
+ssh-key-in-use = Cette clé sert encore à un hôte ou à un dossier : elle n'a pas été supprimée.
+ssh-key-remove = Supprimer
+ssh-key-remove-confirm = Supprimer pour de bon ?
+transfer-missing-keys =
+    { $count ->
+        [one] { $count } hôte ou dossier utilise une clé du trousseau qui n'est pas dans ce fichier.
+       *[other] { $count } hôtes ou dossiers utilisent une clé du trousseau qui n'est pas dans ce fichier.
+    }
+
+# Synchronisation (étape 40)
+sync-backup-failed = Rien n'a changé : la copie de vos fichiers a échoué ({ $error }).
+settings-section-sync = Synchronisation
+sync-hint = Retrouvez vos hôtes, snippets, réglages et secrets sur toutes vos machines, par votre propre serveur roselet-sync. Le fichier est chiffré ici : le serveur ne peut pas le lire.
+sync-needs-keychain = La synchronisation range ses accès dans le trousseau : créez-le d'abord.
+sync-keychain-closed = Ouvrez le trousseau pour synchroniser : vos secrets en font partie.
+sync-url = Adresse du serveur (https://…)
+sync-token = Jeton de cette machine
+sync-token-hint = Le jeton est affiché une seule fois par la commande « roselet-sync add » du serveur. Il en faut un par machine.
+sync-connect = Se connecter
+sync-waiting = Un instant…
+sync-bad-url = Cette adresse n'est pas valide. Exemple : https://jarvis.exemple.ts.net
+sync-not-encrypted = L'adresse doit commencer par https:// : en http, votre jeton passerait en clair sur le réseau.
+sync-no-token = Collez le jeton de cette machine.
+sync-code = Code de synchronisation
+sync-new-code = Ce serveur est vide : cette machine est la première. Voici votre code de synchronisation, à saisir sur chacune de vos autres machines. Seul ce code est commun : chaque machine garde son propre mot de passe maître.
+sync-code-warning = Gardez ce code en lieu sûr, ailleurs que sur le serveur. Si vous perdez à la fois ce code et toutes vos machines, personne ne pourra relire le fichier.
+sync-code-kept = J'ai gardé ce code
+sync-copy = Copier
+sync-start = Synchroniser cette machine
+sync-ask-code = Ce serveur garde déjà les données d'une autre machine. Saisissez le code de synchronisation affiché là-bas, dans Réglages › Synchronisation. Ce n'est pas un mot de passe : cette machine peut avoir d'autres hôtes et un autre mot de passe maître.
+sync-check-code = Continuer
+sync-bad-code = Ce code est incomplet ou contient une faute de frappe.
+sync-preview = Voici ce que la première synchronisation va faire. Rien n'est supprimé.
+sync-counts = { $here } à ajouter ici · { $there } à envoyer · { $both } en commun
+sync-preview-aside =
+    { $count ->
+        [one] { $count } élément est différent des deux côtés : la version du serveur est prise, la vôtre est mise de côté et peut être reprise.
+       *[other] { $count } éléments sont différents des deux côtés : la version du serveur est prise, les vôtres sont mises de côté et peuvent être reprises.
+    }
+sync-preview-renumber = Vos hôtes les plus anciens reçoivent un nouvel identifiant : fermez d'abord vos sessions et tunnels. La fenêtre peut se figer deux secondes.
+sync-preview-copies = Votre liste d'hôtes et votre trousseau sont copiés avant, à côté des originaux (.bak).
+sync-close-sessions = Fermez d'abord vos sessions, transferts et tunnels, puis recommencez.
+sync-linked = Cette machine est reliée au serveur.
+sync-state-running = Synchronisation en cours…
+sync-state-ok = À jour. Les changements partent tout seuls, trousseau ouvert.
+sync-state-never = Pas encore synchronisé depuis l'ouverture de Roselet.
+sync-state-retry = En attente, nouvel essai automatique : { $error }
+sync-state-stopped = Arrêtée : { $error }
+sync-last = Dernière synchronisation : { $when }
+sync-now = Synchroniser maintenant
+sync-stopped = Synchronisation arrêtée : { $error }
+sync-not-saved = Le trousseau n'a pas pu être enregistré : rien n'est perdu, un nouvel essai suivra.
+sync-code-hint = À saisir sur une nouvelle machine, quel que soit son mot de passe maître. Pour afficher le code, retapez celui de cette machine-ci.
+sync-show-code = Afficher le code
+sync-stop = Ne plus synchroniser cette machine
+sync-stop-warning = Vos hôtes et vos secrets restent ici et sur vos autres machines. Pensez à révoquer le jeton de cette machine sur le serveur, avec « roselet-sync revoke ».
+sync-stopped-here = Cette machine n'est plus synchronisée.
+sync-versions = Versions précédentes
+sync-versions-hint = Le serveur garde les 20 dernières. Revenir à l'une d'elles s'applique à toutes vos machines ; la version actuelle reste dans la liste.
+sync-versions-show = Voir les versions
+sync-version = N° { $number } · { $when } · envoyée par { $machine }
+sync-version-current = Version actuelle
+sync-revert = Revenir à celle-ci
+sync-revert-confirm = Confirmer pour toutes mes machines
+sync-reverted = L'ancienne version est redevenue la plus récente.
+sync-aside =
+    { $count ->
+        [one] Valeur mise de côté (1)
+       *[other] Valeurs mises de côté ({ $count })
+    }
+sync-aside-hint = Deux machines ont changé la même chose : la première arrivée au serveur a été gardée. Voici vos valeurs, gardées dans ce trousseau seulement.
+sync-aside-notice =
+    { $count ->
+        [one] Une autre machine avait changé la même chose : votre valeur est mise de côté dans Réglages › Synchronisation.
+       *[other] Une autre machine avait changé les mêmes choses : { $count } de vos valeurs sont mises de côté dans Réglages › Synchronisation.
+    }
+sync-aside-take = Reprendre
+sync-aside-drop = Effacer
+sync-aside-taken = Valeur reprise : elle partira vers vos autres machines.
+sync-aside-gone = « { $name } » n'existe plus : cette valeur ne peut pas être reprise.
+sync-aside-unreadable = Cette valeur ne peut plus être reprise : elle ne correspond plus au format actuel.
+sync-aside-empty = (vide)
+sync-kind-host = Hôte « { $name } »
+sync-kind-folder = Dossier « { $name } »
+sync-kind-snippet = Snippet « { $name } »
+sync-kind-host-secret = Secret de connexion de « { $name } »
+sync-kind-action-secret = Secret d'action ou mot de passe de « { $name } »
+sync-kind-ssh-key = Clé SSH « { $name } »
+sync-kind-settings = Réglages
+err-sync-unreachable = serveur injoignable ({ $error })
+err-sync-refused = le serveur refuse le jeton de cette machine : il est faux ou a été révoqué.
+err-sync-busy = le serveur est occupé.
+err-sync-too-big = vos données dépassent la taille permise (16 Mo).
+err-sync-not-roselet = cette adresse répond, mais ce n'est pas un serveur roselet-sync.
+err-sync-failed = le serveur a un problème (code { $code }).
+err-sync-wrong-code = ce code de synchronisation n'est pas celui des données de ce serveur. Reprenez celui affiché sur une machine déjà reliée.
+err-sync-damaged = le fichier du serveur est abîmé ou a été modifié ({ $error }). Rien n'a changé ici.
+err-sync-newer = une autre machine utilise une version plus récente de Roselet : mettez celle-ci à jour.
+err-sync-went-back = le serveur propose la version { $found } alors que cette machine a déjà vu la { $seen }. Si vous avez restauré ou remplacé le serveur, arrêtez la synchronisation ici, puis reliez de nouveau cette machine.
+err-sync-wrong-number = le serveur annonce la version { $announced }, mais le fichier est la version { $inside }. Rien n'a changé ici.
+err-sync-version-gone = le serveur ne garde plus cette version.
+err-sync-not-unique = un hôte a encore un ancien identifiant (fichier restauré ?). Arrêtez la synchronisation ici, puis reliez de nouveau cette machine.
+err-sync-crowded = d'autres machines envoient en même temps.
