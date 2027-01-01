@@ -76,6 +76,8 @@ Objectif : écran principal, utilisé le plus souvent.
 - [final] : couleur d'accent, raccourcis personnalisables, comportement à la fermeture.
 - Présentation : page avec sections à gauche.
 
+- Vaultwarden / Bitwarden (44) : dit si `bw` est installé (avec la commande d’installation), connecté (avec les commandes à taper) et à quel compte, puis « Ouvrir le coffre », « Actualiser », « Fermer le coffre ». Dans la fiche d’un hôte ou d’un dossier, la méthode « Bitwarden » montre l’élément choisi, et une recherche dans le coffre une fois ouvert. À la connexion, une seule fenêtre demande au besoin le mot de passe maître du coffre, dit ce qu’elle fait, et peut être annulée.
+
 ## 6. Gestionnaire de clés SSH
 
 - [v0.6] Carte « Clés SSH » de la page Trousseau (trousseau ouvert) : nom, type, empreinte, hôtes et dossiers qui s’en servent ; « Ajouter une clé… » (fichier, nom, passphrase si la clé en a une), « Copier la clé publique », « Supprimer » (éteint tant qu’un hôte ou un dossier s’en sert, demande confirmation).

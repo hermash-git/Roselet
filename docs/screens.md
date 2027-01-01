@@ -76,6 +76,8 @@ Goal: the main screen, the one used most.
 - [final]: accent colour, custom shortcuts, behaviour on close.
 - Layout: page with sections on the left.
 
+- Vaultwarden / Bitwarden (44): says whether `bw` is installed (with the command to install it), signed in (with the commands to type) and for which account, then "Open the vault", "Refresh", "Close the vault". In a host or folder form, the "Bitwarden" method shows the chosen item, and a search in the vault once it is open. When connecting, one window asks for the vault's master password if needed, says what it is doing, and can be cancelled.
+
 ## 6. SSH key manager
 
 - [v0.6] "SSH keys" card of the Keychain page (open keychain): name, type, fingerprint, hosts and folders using it; "Add a key…" (file, name, passphrase if the key has one), "Copy public key", "Remove" (off while a host or folder uses the key, asks for confirmation).

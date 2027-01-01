@@ -924,6 +924,36 @@ quelqu’un d’autre.
 - Jamais envoyés : ce que liste la section 40, les copies `.bak`, les valeurs mises de côté, la police
   du terminal, et les clés privées qui ne sont pas rangées dans le trousseau.
 
+## Coffre Bitwarden ou Vaultwarden (44) — 2027-01-01, à relire
+
+- Intégré à Roselet, pas un plugin : un plugin ne voit toujours aucun secret.
+- **Lecture seule**, par la commande officielle `bw` de Bitwarden. Roselet lance `status`, `unlock`,
+  `sync`, `list items`, `get item` et `lock`, jamais une commande qui modifie le coffre. Les
+  arguments sont fixes ; l'identifiant de l'élément est vérifié (UUID) et comparé à la réponse.
+  Aucune cryptographie ajoutée, et la connexion au compte (double authentification comprise) reste
+  entre vous et `bw`.
+- Le mot de passe maître est demandé dans un champ masqué et donné à `bw` par l'environnement de ce
+  seul processus, jamais en argument, et n'est pas gardé. La clé de session passe de la même façon.
+- `hosts.toml` ne contient que l'identifiant et le nom de l'élément, jamais son secret. Les deux
+  voyagent avec un export et la synchronisation, qui sont chiffrés.
+- La clé de session et les secrets lus restent en mémoire (`Zeroizing`), pour qu'une reconnexion ne
+  redemande rien. Le verrouillage de Roselet, le délai d'inactivité (même sans trousseau) ou « Fermer
+  le coffre » les efface et lance `bw lock`. Un secret refusé par un serveur est oublié, puis relu la
+  fois suivante.
+- Lister le coffre fait tout déchiffrer par `bw` : Roselet ne garde que noms, utilisateurs et types.
+- Un élément marqué « redemander le mot de passe maître » n'est jamais utilisé : `bw` ne fait pas
+  respecter ce réglage, Roselet si.
+- `bw serve` est écarté : il ouvre un port local que tout programme de la machine pourrait
+  interroger.
+- **Anciennes versions** : elles refusent une liste d'hôtes qui utilise cette méthode ; les exports et
+  le contenu synchronisé passent alors au format 2, qu'elles annoncent comme trop récent.
+- Limites : les processus du même utilisateur peuvent lire l'environnement de `bw` pendant qu'il
+  tourne ; les copies faites par le système, `bw` et le lecteur JSON ne sont pas effacées ; `bw` garde
+  sa propre copie chiffrée du coffre sur le disque (c'est pourquoi il marche hors ligne). Roselet
+  lance le `bw` trouvé dans le `PATH` (dossiers absolus seulement) : qui peut le remplacer obtient le mot de passe maître. Ouvrir
+  le coffre dans Roselet coupe une session `bw` ouverte dans un terminal, et inversement. Quitter
+  Roselet oublie la clé de session sans lancer `bw lock`.
+
 ## Données copiées de SSHRUST vers Roselet (36b) — 2026-12-26, à relire
 
 Au premier lancement sous le nouveau nom, les dossiers `sshrust` (hôtes, coffre chiffré,

@@ -8,6 +8,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ### Ajouté
 
+- **Mots de passe et clés SSH d’un coffre Bitwarden ou Vaultwarden** (Réglages › Vaultwarden / Bitwarden) : choisissez un élément du coffre dans un hôte ou un dossier, et Roselet le lit à la connexion, pour les sessions, le SFTP, les tunnels et les rebonds. Lecture seule, par l’outil officiel `bw` de Bitwarden, à installer et à connecter une fois. Rien n’est copié dans le trousseau. Les versions d’avant ne peuvent pas ouvrir une liste d’hôtes qui s’en sert : mettez d’abord à jour toutes vos machines synchronisées.
 - **Boutons « précédent » et « suivant » de la souris** : ils parcourent les pages, onglets et sections de réglages visités, comme dans un navigateur. Alt+← et Alt+→ font pareil hors d’un terminal. Ils ne ferment jamais rien, et n’agissent pas tant qu’une fenêtre ou un formulaire est ouvert.
 - **API des plugins 0.6** (0.1 à 0.5 toujours acceptées) : un plugin peut dire qu’il a une page précédente ou suivante, et les mêmes boutons parcourent alors d’abord ses pages.
 

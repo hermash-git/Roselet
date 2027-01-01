@@ -8,6 +8,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ### Added
 
+- **Passwords and SSH keys from a Bitwarden or Vaultwarden vault** (Settings › Vaultwarden / Bitwarden): choose an item of the vault in a host or a folder, and Roselet reads it when connecting, for sessions, SFTP, tunnels and jump hosts. Read only, through Bitwarden's official `bw` tool, which has to be installed and signed in once. Nothing is copied into the keychain. Older versions cannot open a host list that uses it: update all your synchronised machines first.
 - **Back and forward buttons of the mouse**: they go through the pages, tabs and settings sections you visited, like in a browser. Alt+← and Alt+→ do the same outside a terminal. They never close anything, and do nothing while a window or a form is open.
 - **Plugin API 0.6** (0.1 to 0.5 still accepted): a plugin can say that it has a previous or next page, and the same buttons then go through its pages first.
 

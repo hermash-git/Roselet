@@ -888,6 +888,34 @@ Off until a server is given in Settings › Sync. The server is
 - Never sent: what section 40 lists, the copies `.bak`, the values set aside, the terminal font, and
   private keys that are not stored in the keychain.
 
+## Bitwarden or Vaultwarden vault (44) — 2027-01-01, to be reviewed
+
+- Built into Roselet, not a plugin: a plugin still never sees a secret.
+- **Read only**, through Bitwarden's official `bw` command. Roselet runs `status`, `unlock`,
+  `sync`, `list items`, `get item` and `lock`, never a command that changes the vault. Arguments are
+  fixed; the item identifier is checked (UUID) and compared with the answer. No cryptography was
+  added, and signing in (two-step login included) stays between you and `bw`.
+- The master password is asked in a masked field and given to `bw` through the environment of that
+  one process, never as an argument, and is not kept. The session key is passed the same way.
+- `hosts.toml` holds the identifier and name of the item, never its secret. Both travel with an
+  export and the synchronisation, which are encrypted.
+- Session key and secrets that were read stay in memory (`Zeroizing`), so that reconnecting does not
+  ask again. Locking Roselet, the idle delay (also without a keychain) or "Close the vault" wipes
+  them and runs `bw lock`. A secret refused by a server is forgotten and read again next time.
+- Listing the vault makes `bw` decrypt all of it: Roselet keeps names, user names and types only.
+- An item marked "master password re-prompt" is never used: `bw` does not enforce that setting,
+  Roselet does.
+- `bw serve` was rejected: it opens a local port that any program of the machine could query.
+- **Older versions** refuse a host list that uses this method; exports and the synchronised content
+  are then written as format 2, which they report as too recent.
+- Limits: processes of the same user can read the environment of `bw` while it runs; copies made by
+  the system, `bw` and the JSON reader are not wiped; `bw` keeps its own encrypted copy of the vault
+  on disk (that is why it works offline). Roselet runs the `bw` found in the
+  `PATH` (absolute folders only): whoever can
+  replace it gets the master password. Opening the vault in Roselet ends a `bw` session opened in a
+  terminal, and the other way round. Quitting Roselet drops the session key without running
+  `bw lock`.
+
 ## Data copied from SSHRUST to Roselet (36b) — 2026-12-26, to be reviewed
 
 At the first start under the new name, the `sshrust` folders (hosts, encrypted vault,
