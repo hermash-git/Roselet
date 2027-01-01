@@ -140,7 +140,6 @@ impl App {
             || self.modal.is_some()
             || self.palette.is_some()
             || self.form.is_some()
-            || self.plugin_popup.is_some()
             || self.tunnels.form.is_some()
             || self.snippets.confirm.is_some()
             || self.panes.as_ref().is_some_and(|p| p.drag.is_some())
@@ -154,9 +153,19 @@ impl App {
             && page.is_some_and(|page| page.transfer.in_progress() || page.sync.in_progress())
     }
 
-    /// Va à l'endroit précédent ou suivant. Ne ferme jamais rien.
+    /// Va à l'endroit précédent ou suivant, dans le plugin affiché d'abord s'il a une page de ce
+    /// côté. Ne ferme jamais rien.
     pub(crate) fn navigate(&mut self, back: bool) -> Task<Message> {
         if self.navigation_blocked() {
+            return Task::none();
+        }
+        let shown = match (self.plugin_popup, self.current_page()) {
+            (Some(page), _) | (None, Page::Plugin(page)) => Some(page),
+            _ => None,
+        };
+        if shown.is_some_and(|page| self.plugins.navigate(usize::from(page.entry), back))
+            || self.plugin_popup.is_some()
+        {
             return Task::none();
         }
         let here = self.place();
@@ -307,6 +316,57 @@ mod tests {
         assert!(app.palette.is_some());
         app.palette = None;
         assert_eq!(go(&mut app, true), Page::Hosts);
+    }
+
+    #[test]
+    fn a_plugin_with_pages_moves_first_then_the_app_does() {
+        use crate::plugins::{PluginMsg, tests::install, tests::temp_dir};
+        use roselet_plugin::api::{Event, History};
+        let root = temp_dir();
+        let mut app = app();
+        app.plugins = install(&root, "");
+        let _ = app.update(Message::Plugin(PluginMsg::Ask(0)));
+        let _ = app.update(Message::Plugin(PluginMsg::Approve));
+        let plugin = app.plugins.sections()[0].0;
+        show(&mut app, Page::Tunnels);
+        show(&mut app, Page::Plugin(plugin));
+        let moves = |app: &App| {
+            let run = app.plugins.entries[0].run.as_ref().unwrap();
+            let sent = run.pending.iter();
+            sent.filter(|e| matches!(e, Event::Navigate { .. })).count()
+        };
+        let set = |app: &mut App, back, forward| {
+            let run = app.plugins.entries[0].run.as_mut().unwrap();
+            run.history = History { back, forward };
+        };
+        // Plugin qui n'annonce rien (API 0.1 à 0.5) : il ne reçoit jamais l'événement.
+        assert_eq!(go(&mut app, true), Page::Tunnels);
+        assert_eq!(go(&mut app, false), Page::Plugin(plugin));
+        assert_eq!(moves(&app), 0);
+
+        set(&mut app, true, false);
+        assert_eq!(go(&mut app, true), Page::Plugin(plugin));
+        assert_eq!(moves(&app), 1);
+        // Ailleurs, le plugin n'est pas concerné.
+        show(&mut app, Page::Hosts);
+        assert_eq!(go(&mut app, true), Page::Plugin(plugin));
+        assert_eq!(moves(&app), 1);
+        // Au début des pages du plugin : retour dans Roselet.
+        set(&mut app, false, true);
+        assert_eq!(go(&mut app, true), Page::Tunnels);
+        assert_eq!(moves(&app), 1);
+        go(&mut app, false);
+        assert_eq!(go(&mut app, false), Page::Plugin(plugin));
+        assert_eq!(moves(&app), 2);
+
+        // Fenêtre surgissante : ses pages seulement, jamais celles de derrière.
+        show(&mut app, Page::Hosts);
+        app.plugin_popup = Some(plugin);
+        assert_eq!(go(&mut app, true), Page::Hosts);
+        assert_eq!(moves(&app), 2);
+        go(&mut app, false);
+        assert_eq!(moves(&app), 3);
+        assert_eq!(app.plugin_popup, Some(plugin));
     }
 
     #[test]

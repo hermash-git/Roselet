@@ -93,6 +93,18 @@ fn asking_plugin() -> Vec<u8> {
 }
 
 #[test]
+fn the_pages_of_the_plugin_are_told_to_the_app() {
+    use roselet_plugin::api::History;
+    let dir = temp_dir("history");
+    let plugin = common::replies(&[('i', r#"{"history":{"back":true}}"#)], "{}");
+    let (back, forward) = (true, false);
+    assert_eq!(
+        next(&start(plugin, vec![], &dir)),
+        Output::History(History { back, forward })
+    );
+}
+
+#[test]
 fn granted_requests_are_answered_in_order() {
     let dir = temp_dir("granted");
     let rx = start(

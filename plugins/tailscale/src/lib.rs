@@ -428,6 +428,7 @@ impl Plugin for TailscalePlugin {
             view: Some(self.page()),
             requests,
             badge: Some(self.badge()),
+            ..Default::default()
         }
     }
 }

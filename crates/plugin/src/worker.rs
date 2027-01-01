@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 
-use roselet_plugin_api::{API, Badge, Event, HostInfo, Permission, Request, View};
+use roselet_plugin_api::{API, Badge, Event, History, HostInfo, Permission, Request, View};
 
 use crate::{LoadError, Plugin, RunError, Storage, StorageError};
 
@@ -41,6 +41,8 @@ pub enum Output {
     App(Request),
     /// Nouvelle pastille des sections du plugin (API 0.4).
     Badge(Badge),
+    /// Le plugin a (ou non) une page précédente, suivante (API 0.6).
+    History(History),
     /// Demande refusée (affichée sur la page du plugin).
     Refused {
         request: &'static str,
@@ -163,6 +165,9 @@ fn chain(
         }
         if let Some(badge) = response.badge {
             out(Output::Badge(badge));
+        }
+        if let Some(history) = response.history {
+            out(Output::History(history));
         }
         for request in response.requests {
             if let Some(reply) = host.execute(request, out) {

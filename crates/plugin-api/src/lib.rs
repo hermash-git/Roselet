@@ -1,8 +1,8 @@
-//! Protocole des plugins Roselet, version 0.5 (INSTABLE : peut changer jusqu'à la 1.0). Un
+//! Protocole des plugins Roselet, version 0.6 (INSTABLE : peut changer jusqu'à la 1.0). Un
 //! plugin écrit pour une version plus ancienne est toujours accepté (la 0.2 ajoute Docker, la
 //! 0.3 `docker compose` et « Shell dans le conteneur », la 0.4 Tailscale, la 0.5 des éléments
 //! de page plus riches — icônes, grille, jauges, courbes, onglets, éditeur —, une minuterie et
-//! les fichiers des stacks compose).
+//! les fichiers des stacks compose, la 0.6 les boutons « précédent » et « suivant »).
 //!
 //! Un plugin est un module WebAssembly SANS aucun import : il ne peut rien faire seul. C'est
 //! une machine à messages : Roselet lui envoie un [`Event`], il répond par une [`Response`]
@@ -25,9 +25,9 @@
 use serde::{Deserialize, Serialize};
 
 /// Version du protocole, telle qu'écrite dans le manifeste (`api = "0.2"`).
-pub const API: &str = "0.5";
+pub const API: &str = "0.6";
 /// Versions acceptées dans un manifeste.
-pub const SUPPORTED_APIS: [&str; 5] = ["0.1", "0.2", "0.3", "0.4", "0.5"];
+pub const SUPPORTED_APIS: [&str; 6] = ["0.1", "0.2", "0.3", "0.4", "0.5", "0.6"];
 /// Version du protocole renvoyée par l'export `roselet_api`.
 pub const API_NUMBER: i32 = 1;
 
@@ -101,6 +101,9 @@ pub enum Event {
     },
     /// Une section du plugin est affichée (identifiant donné dans le manifeste).
     Open { section: String },
+    /// Bouton « précédent » (`back`) ou « suivant » de la souris (API 0.6), envoyé seulement si
+    /// le plugin a dit avoir une page de ce côté ([`Response::history`]).
+    Navigate { back: bool },
     /// Geste de l'utilisateur dans la page du plugin.
     Ui(UiEvent),
     /// Réponse à [`Request::Hosts`].
@@ -302,6 +305,16 @@ pub struct Badge {
     pub tone: Tone,
 }
 
+/// Pages du plugin où l'on peut aller avec les boutons « précédent » et « suivant » (API 0.6).
+/// Sans page de ce côté, le bouton fait quitter le plugin.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct History {
+    #[serde(default)]
+    pub back: bool,
+    #[serde(default)]
+    pub forward: bool,
+}
+
 /// Réponse du plugin à un événement.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Response {
@@ -313,6 +326,9 @@ pub struct Response {
     /// Nouvelle pastille (API 0.4) ; absente = inchangée.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub badge: Option<Badge>,
+    /// Pages précédente et suivante (API 0.6) ; absent = inchangé.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history: Option<History>,
 }
 
 /// Demande à Roselet, exécutée seulement si la permission est accordée.

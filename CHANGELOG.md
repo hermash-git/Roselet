@@ -9,6 +9,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 ### Added
 
 - **Back and forward buttons of the mouse**: they go through the pages, tabs and settings sections you visited, like in a browser. Alt+← and Alt+→ do the same outside a terminal. They never close anything, and do nothing while a window or a form is open.
+- **Plugin API 0.6** (0.1 to 0.5 still accepted): a plugin can say that it has a previous or next page, and the same buttons then go through its pages first.
 
 ## [0.6.0] — 2027-01-01
 

@@ -219,6 +219,21 @@ request on a lost connection makes Roselet connect again.
 A plugin written for 0.1 to 0.4 keeps working; declare `api = "0.5"` to use these. Complete
 example: the Docker plugin, [`sshrust-docker`](https://github.com/hermash-git/sshrust-docker) (`src/containers.rs` for the list, `src/stacks.rs` for the editor).
 
+## API 0.6: back and forward
+
+The back and forward buttons of the mouse (and Alt+← / Alt+→) go through the pages of Roselet. A
+plugin with several pages can take part:
+
+- `history` in any response (`back`, `forward`): tells whether the plugin has a page on each
+  side. A response without `history` leaves it unchanged; both are `false` at the start.
+- event `navigate` (`back`: `true` or `false`), sent **only** if the plugin said it has a page on
+  that side. The plugin then shows that page and gives its new `history`.
+
+Without a page on that side, the button leaves the plugin and goes to the previous or next page of
+Roselet, so give `back: false` on your first page. Never lose what was typed: if a form is open,
+ignore the event or ask first. A plugin that never gives `history` keeps working as before.
+Declare `api = "0.6"` to use this.
+
 ## Limits
 
 | | |

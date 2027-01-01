@@ -230,6 +230,21 @@ Un plugin écrit pour les API 0.1 à 0.4 continue de marcher ; déclarez `api = 
 éléments. Exemple complet : le plugin Docker, [`sshrust-docker`](https://github.com/hermash-git/sshrust-docker)
 (`src/containers.rs` pour la liste, `src/stacks.rs` pour l’éditeur).
 
+## API 0.6 : précédent et suivant
+
+Les boutons « précédent » et « suivant » de la souris (et Alt+← / Alt+→) parcourent les pages de
+Roselet. Un plugin qui a plusieurs pages peut y participer :
+
+- `history` dans n’importe quelle réponse (`back`, `forward`) : dit si le plugin a une page de
+  chaque côté. Une réponse sans `history` ne change rien ; les deux valent `false` au départ.
+- événement `navigate` (`back` : `true` ou `false`), envoyé **seulement** si le plugin a dit
+  avoir une page de ce côté. Le plugin affiche alors cette page et donne son nouvel `history`.
+
+Sans page de ce côté, le bouton quitte le plugin et va à la page précédente ou suivante de Roselet :
+donnez donc `back: false` sur votre première page. Ne perdez jamais une saisie : si un formulaire
+est ouvert, ignorez l’événement ou posez d’abord la question. Un plugin qui ne donne jamais
+`history` marche comme avant. Déclarez `api = "0.6"` pour vous en servir.
+
 ## Limites
 
 | | |

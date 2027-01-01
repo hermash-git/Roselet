@@ -109,7 +109,7 @@ impl Running {
                 Output::Docker(request) | Output::App(request) => {
                     panic!("unexpected request: {request:?}")
                 }
-                Output::Badge(_) => {}
+                Output::Badge(_) | Output::History(_) => {}
             }
             next = self.outputs.recv_timeout(Duration::from_millis(300)).ok();
         }

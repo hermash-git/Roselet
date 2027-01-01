@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use iced::futures::{SinkExt, Stream};
 use iced::{Subscription, Task};
 use roselet_core::{Host, Protocol};
-use roselet_plugin::api::{Badge, Event, HostInfo, Permission, Tailnet, UiEvent, View};
+use roselet_plugin::api::{Badge, Event, History, HostInfo, Permission, Tailnet, UiEvent, View};
 use roselet_plugin::official::{Catalog, Listing, OfficialList};
 use roselet_plugin::package::{self, Repo, Verified};
 use roselet_plugin::runtime::FUEL_PER_EVENT;
@@ -70,6 +70,8 @@ pub struct Run {
     pub refusals: VecDeque<String>,
     /// Pastille des sections (API 0.4).
     pub badge: Option<Badge>,
+    /// Pages précédente et suivante annoncées par le plugin (API 0.6).
+    pub history: History,
     /// Lecture de l'état Tailscale en cours.
     pub tailscale_busy: bool,
     /// Minuteries en attente (API 0.5) : identifiant, échéance.
@@ -536,6 +538,20 @@ impl PluginsState {
             }
             None => run.pending.push(event),
         }
+    }
+
+    /// Bouton « précédent » ou « suivant » sur la page du plugin : `true` si le plugin a une
+    /// page de ce côté (il y va lui-même).
+    pub(crate) fn navigate(&mut self, index: usize, back: bool) -> bool {
+        let run = self.entries.get(index).and_then(|e| e.run.as_ref());
+        let has_page = run.is_some_and(|run| {
+            let History { back: b, forward } = run.history;
+            run.stopped.is_none() && if back { b } else { forward }
+        });
+        if has_page {
+            self.send(index, Event::Navigate { back });
+        }
+        has_page
     }
 
     /// Hôtes tels que les plugins les voient : jamais de secret ni de méthode
@@ -1312,6 +1328,7 @@ impl App {
             PluginEvent::Output(Output::Badge(badge)) => {
                 run.badge = (!badge.text.is_empty()).then_some(badge);
             }
+            PluginEvent::Output(Output::History(history)) => run.history = history,
             PluginEvent::Output(Output::Docker(_) | Output::App(_)) => {}
         }
         Task::none()
