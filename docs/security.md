@@ -107,8 +107,10 @@ content is encrypted and authenticated with streaming **ChaCha20-Poly1305**. We 
 format, no nonce handling and no parameters: everything is delegated to age (specified
 format, recoverable with the `age`/`rage` tool). scrypt cost tuned by age for ~1 s:
 **1.2 s** measured here in release (`cargo run --release -p roselet-vault --example kdf_timing`).
-When opening, age refuses a cost more than 16 times the machine's (protection against a
-booby-trapped file).
+When opening, a cost above 2^22 (4 GiB of memory) is refused before any computation
+(protection against a booby-trapped file). This limit is fixed, and is the only setting we
+change: the one of age follows the speed measured at that moment, and could refuse an intact
+keychain on a very busy machine.
 
 ### File
 

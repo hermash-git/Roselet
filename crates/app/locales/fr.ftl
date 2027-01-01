@@ -667,6 +667,7 @@ err-vault-exists = un trousseau existe déjà ({ $file })
 err-vault-not-found = aucun trousseau ({ $file })
 err-vault-wrong-password = mot de passe maître incorrect
 err-vault-corrupted = trousseau endommagé ou modifié : { $error }
+err-vault-too-costly = ouverture refusée : ce fichier demande beaucoup plus de calcul que ceux de Roselet
 err-vault-version = format de trousseau non pris en charge (version { $version })
 err-vault-io = lecture ou écriture du trousseau { $file } impossible : { $error }
 err-vault-encrypt = chiffrement impossible : { $error }

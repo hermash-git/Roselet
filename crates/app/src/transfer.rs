@@ -340,6 +340,7 @@ fn read_bundle(path: &Path, password: Zeroizing<String>) -> Result<Bundle, Strin
     }
     let plain = roselet_vault::open(&bytes, master(&password)).map_err(|e| match e {
         VaultError::WrongPassword => t!("transfer-wrong-password"),
+        VaultError::TooCostly(_) => errors::vault(&e),
         other => t!("transfer-damaged", error = other.to_string()),
     })?;
     Bundle::parse(&plain).map_err(|problem| match problem {

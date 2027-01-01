@@ -101,7 +101,7 @@ impl SyncCode {
     /// Déchiffre et authentifie un contenu fait par [`seal`](Self::seal). Mauvais code =
     /// [`WrongPassword`](crate::VaultError::WrongPassword).
     pub fn open(&self, bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
-        decrypt(bytes, self.password(), Some(MAX_WORK_FACTOR))
+        decrypt(bytes, self.password(), MAX_WORK_FACTOR)
     }
 }
 
@@ -167,7 +167,8 @@ mod tests {
         // Un fichier piégé ne fait pas calculer longtemps.
         let costly = encrypt(b"x", code.password(), Some(MAX_WORK_FACTOR + 1)).unwrap();
         let started = std::time::Instant::now();
-        assert!(code.open(&costly).is_err());
+        let refused = code.open(&costly);
+        assert!(matches!(refused, Err(VaultError::TooCostly(19))));
         assert!(started.elapsed() < std::time::Duration::from_secs(1));
     }
 }

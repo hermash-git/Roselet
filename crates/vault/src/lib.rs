@@ -33,6 +33,11 @@ const FORMAT_VERSION: u32 = 1;
 /// en réenregistrant.
 const FORMAT_EXTENDED: u32 = 2;
 
+/// Coût `scrypt` le plus élevé accepté à l'ouverture (2^22, 4 Gio) : un fichier piégé ne bloque
+/// pas la machine. Limite FIXE : celle de age suit la vitesse mesurée à l'instant, et refusait un
+/// trousseau intact sur une machine très chargée. Roselet écrit pour ~1 s, soit 2^17 à 2^20.
+const MAX_WORK_FACTOR: u8 = 22;
+
 #[derive(Debug, thiserror::Error)]
 pub enum VaultError {
     #[error("a keychain already exists ({})", .0.display())]
@@ -44,6 +49,9 @@ pub enum VaultError {
     /// Détail technique (texte de age ou de toml, en anglais).
     #[error("keychain damaged or modified: {0}")]
     Corrupted(String),
+    /// Coût `scrypt` au-dessus de la limite : refusé avant tout calcul.
+    #[error("the file asks for too much computation (scrypt 2^{0})")]
+    TooCostly(u8),
     #[error("unsupported keychain format (version {0})")]
     UnsupportedVersion(u32),
     #[error("cannot read or write the keychain {}: {source}", path.display())]
@@ -647,29 +655,29 @@ fn encrypt(plaintext: &[u8], password: SecretString, work_factor: Option<u8>) ->
     Ok(encrypted)
 }
 
-/// Déchiffre un contenu fait par [`seal`] (ou un coffre) : lente. age refuse un coût `scrypt`
-/// démesuré, donc un fichier piégé ne bloque pas la machine.
+/// Déchiffre un contenu fait par [`seal`] (ou un coffre) : lente. Un coût `scrypt`
+/// au-dessus de [`MAX_WORK_FACTOR`] est refusé.
 pub fn open(bytes: &[u8], password: SecretString) -> Result<Zeroizing<Vec<u8>>> {
-    decrypt(bytes, password, None)
+    decrypt(bytes, password, MAX_WORK_FACTOR)
 }
 
 fn decrypt(
     bytes: &[u8],
     password: SecretString,
-    max_work_factor: Option<u8>,
+    max_work_factor: u8,
 ) -> Result<Zeroizing<Vec<u8>>> {
     let decryptor =
         age::Decryptor::new_buffered(bytes).map_err(|e| VaultError::Corrupted(e.to_string()))?;
     let mut identity = age::scrypt::Identity::new(password);
-    if let Some(log_n) = max_work_factor {
-        identity.set_max_work_factor(log_n);
-    }
+    identity.set_max_work_factor(max_work_factor);
     let mut reader = decryptor
         .decrypt(std::iter::once(&identity as &dyn age::Identity))
         .map_err(|e| match e {
             age::DecryptError::DecryptionFailed
             | age::DecryptError::KeyDecryptionFailed
             | age::DecryptError::NoMatchingKeys => VaultError::WrongPassword,
+            // Jamais `to_string` ici : age y soustrait deux `u8` et déborde sur une machine rapide.
+            age::DecryptError::ExcessiveWork { required, .. } => VaultError::TooCostly(required),
             other => VaultError::Corrupted(other.to_string()),
         })?;
     let mut plaintext = Zeroizing::new(Vec::new());
@@ -716,6 +724,25 @@ mod tests {
 
     /// Coût `scrypt` réduit pour des tests rapides (jamais utilisé hors tests).
     const TEST_WORK_FACTOR: u8 = 10;
+
+    /// La limite ne dépend pas de la vitesse de la machine, et l'erreur n'accuse pas le fichier.
+    #[test]
+    fn a_costly_file_is_refused_before_any_computation() {
+        let password = || SecretString::from("mot-de-passe");
+        let sealed = encrypt(b"x", password(), Some(TEST_WORK_FACTOR)).unwrap();
+        assert_eq!(open(&sealed, password()).unwrap().as_slice(), b"x");
+        // Coût annoncé dans l'en-tête : « -> scrypt <sel> 10 ».
+        let end = sealed.windows(4).position(|w| w == b" 10\n").unwrap();
+        for cost in [MAX_WORK_FACTOR + 1, 63] {
+            let mut costly = sealed.clone();
+            costly[end + 1..end + 3].copy_from_slice(cost.to_string().as_bytes());
+            let error = open(&costly, password()).unwrap_err();
+            assert!(
+                matches!(error, VaultError::TooCostly(n) if n == cost),
+                "{error}"
+            );
+        }
+    }
     const MASTER: &str = "correct horse battery";
 
     fn temp_path() -> PathBuf {

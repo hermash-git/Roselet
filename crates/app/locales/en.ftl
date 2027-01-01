@@ -656,6 +656,7 @@ err-vault-exists = a keychain already exists ({ $file })
 err-vault-not-found = no keychain ({ $file })
 err-vault-wrong-password = wrong master password
 err-vault-corrupted = keychain damaged or modified: { $error }
+err-vault-too-costly = not opened: this file asks for far more computation than Roselet files do
 err-vault-version = unsupported keychain format (version { $version })
 err-vault-io = cannot read or write the keychain { $file }: { $error }
 err-vault-encrypt = encryption failed: { $error }

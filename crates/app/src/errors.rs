@@ -330,6 +330,7 @@ pub fn vault(error: &VaultError) -> String {
         VaultError::NotFound(path) => t!("err-vault-not-found", file = shown(path)),
         VaultError::WrongPassword => t!("err-vault-wrong-password"),
         VaultError::Corrupted(detail) => t!("err-vault-corrupted", error = detail.as_str()),
+        VaultError::TooCostly(_) => t!("err-vault-too-costly"),
         VaultError::UnsupportedVersion(version) => {
             t!("err-vault-version", version = *version)
         }

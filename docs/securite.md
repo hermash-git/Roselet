@@ -110,8 +110,10 @@ le contenu chiffré et authentifié par **ChaCha20-Poly1305** en flux. Nous n'av
 format, ni gestion de nonces, ni paramètres : tout est délégué à age (format spécifié,
 récupérable avec l'outil `age`/`rage`). Coût scrypt réglé par age pour ~1 s : **1,2 s**
 mesuré ici en release (`cargo run --release -p roselet-vault --example kdf_timing`). À
-l'ouverture, age refuse un coût supérieur d'un facteur 16 à celui de la machine
-(protection contre un fichier piégé).
+l'ouverture, un coût supérieur à 2^22 (4 Gio de mémoire) est refusé avant tout calcul
+(protection contre un fichier piégé). Cette limite est fixe, et c'est le seul réglage que nous
+changeons : celle de age suit la vitesse mesurée à l'instant, et pouvait refuser un trousseau
+intact sur une machine très chargée.
 
 ### Fichier
 
