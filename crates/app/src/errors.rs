@@ -13,6 +13,7 @@ use roselet_core::{
 };
 use roselet_vault::{MasterProblem, VaultError};
 
+use crate::bitwarden::BwError;
 use crate::sync_client::ServerError;
 use crate::sync_engine::SyncError;
 use crate::t;
@@ -321,6 +322,23 @@ pub fn sync(error: &SyncError) -> String {
         SyncError::NotUnique => t!("err-sync-not-unique"),
         SyncError::Crowded => t!("err-sync-crowded"),
         SyncError::Local(text) => text.clone(),
+    }
+}
+
+/// Coffre Bitwarden ou Vaultwarden, lu par `bw`.
+pub fn bitwarden(error: &BwError) -> String {
+    match error {
+        BwError::NotInstalled => t!("bw-missing"),
+        BwError::LoggedOut => t!("err-bw-logged-out"),
+        BwError::WrongPassword => t!("err-bw-wrong-password"),
+        BwError::Locked => t!("err-bw-locked"),
+        BwError::NotFound => t!("err-bw-not-found"),
+        BwError::Reprompt => t!("err-bw-reprompt"),
+        BwError::Empty => t!("err-bw-empty"),
+        BwError::BadKey(detail) => t!("err-bw-bad-key", error = detail.as_str()),
+        BwError::TimedOut => t!("err-bw-timeout"),
+        BwError::Invalid => t!("err-bw-invalid"),
+        BwError::Failed(detail) => t!("err-bw-failed", error = detail.as_str()),
     }
 }
 

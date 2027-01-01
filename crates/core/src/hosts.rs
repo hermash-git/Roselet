@@ -51,9 +51,30 @@ pub enum HostAuth {
         id: u64,
     },
     Agent,
+    /// Mot de passe ou clé lus à chaque connexion dans un coffre Bitwarden ou Vaultwarden
+    /// (étape 44). Comme `StoredKey`, une version qui ne connaît pas cette méthode refuse le
+    /// fichier.
+    Bitwarden(BitwardenItem),
     /// Méthode du dossier le plus proche qui en définit une (mot de passe sinon). N'apparaît
     /// que dans l'hôte enregistré : [`HostStore::get`] renvoie toujours la méthode résolue.
     Inherit,
+}
+
+/// Élément d'un coffre Bitwarden ou Vaultwarden : où lire le secret, jamais le secret.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct BitwardenItem {
+    /// Identifiant de l'élément dans le coffre.
+    pub item: String,
+    /// Son nom au moment du choix, affiché quand le coffre est fermé.
+    pub name: String,
+    pub kind: BitwardenKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum BitwardenKind {
+    Password,
+    Key,
 }
 
 /// Un hôte enregistré.

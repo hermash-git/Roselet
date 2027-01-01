@@ -16,7 +16,7 @@ use toml::{Table, Value};
 
 use crate::settings::Settings;
 use crate::storage::now_secs;
-use crate::transfer::{Bundle, FORMAT, KeyEntry, SecretEntry};
+use crate::transfer::{Bundle, KeyEntry, SecretEntry, needed_format};
 use crate::{errors, t};
 
 /// Copie `file` à côté de lui-même, datée ; `None` s'il n'existe pas.
@@ -279,7 +279,7 @@ pub fn merge(base: Option<&Bundle>, mine: &Bundle, theirs: &Bundle) -> Result<Me
     let key = |(id, (name, private))| KeyEntry { id, name, private };
     Ok(Merged {
         bundle: Bundle {
-            format: FORMAT,
+            format: needed_format(&list),
             app: env!("CARGO_PKG_VERSION").to_owned(),
             exported_at: now_secs(),
             sync_version: 0,
@@ -475,7 +475,7 @@ pub(crate) mod tests {
 
     pub(crate) fn bundle(hosts: Vec<Host>) -> Bundle {
         Bundle {
-            format: FORMAT,
+            format: 1,
             app: String::new(),
             exported_at: 0,
             sync_version: 0,

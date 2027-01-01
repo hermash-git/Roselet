@@ -13,6 +13,7 @@ use roselet_core::{Host, HostAuth, HostStore, Protocol, PublicKey, Zeroizing};
 use roselet_terminal::{CellMetrics, Faces, TerminalEvent, TerminalView};
 
 use crate::app_dirs::{AppDirs, Import};
+use crate::bitwarden_app::BwMsg;
 use crate::chain::{Chain, Step};
 use crate::form::{FormAction, FormMessage, HostForm};
 use crate::locking::{
@@ -93,6 +94,8 @@ const CLOSE_GRACE: Duration = Duration::from_secs(5);
 
 pub enum Modal {
     Secret(SecretPrompt),
+    /// Coffre Bitwarden : mot de passe maître, puis lecture du secret.
+    Bitwarden(crate::bitwarden_app::BwPrompt),
     ConfirmDelete(u64),
     /// Un plugin demande un shell dans un conteneur : Roselet demande confirmation.
     ConfirmDockerShell {
@@ -213,6 +216,7 @@ pub struct App {
     pub(crate) create_vault: Option<CreateVault>,
     /// Connexion qui attend l'ouverture du trousseau (sa clé SSH y est rangée).
     pub(crate) after_unlock: Option<crate::ssh_keys::AfterUnlock>,
+    pub(crate) bitwarden: crate::bitwarden_app::BwState,
     /// Page Trousseau : clé SSH en cours d'ajout ou de suppression.
     pub(crate) ssh_keys: crate::ssh_keys::KeysPage,
     pub(crate) save_queue: SaveQueue,
@@ -267,6 +271,7 @@ pub enum Message {
     Update(crate::update_view::UpdateMsg),
     Settings(SettingsMsg),
     SshKey(crate::ssh_keys::KeyMsg),
+    Bitwarden(BwMsg),
     Sync(crate::sync_app::SyncMsg),
     Plugin(crate::plugins::PluginMsg),
     /// Connexion Docker d'un hôte (plugins).
@@ -460,6 +465,7 @@ impl App {
             lock_screen,
             create_vault: None,
             after_unlock: None,
+            bitwarden: Default::default(),
             ssh_keys: Default::default(),
             save_queue: SaveQueue::default(),
             sync: Default::default(),
@@ -934,6 +940,7 @@ impl App {
                 }
             },
             HostAuth::StoredKey { id } => return self.connect_with_stored_key(&host, *id),
+            HostAuth::Bitwarden(item) => return self.connect_with_bitwarden(&host, item),
             // L'agent signe à notre place : aucun secret à demander.
             HostAuth::Agent => None,
         };
@@ -1156,6 +1163,7 @@ impl App {
                 Err(_) => None,
             },
             HostAuth::StoredKey { id } => self.stored_key(*id).map(Some),
+            HostAuth::Bitwarden(item) => self.bitwarden_secret(item).map(Some),
             HostAuth::Agent => Some(None),
         }
     }
@@ -1195,6 +1203,10 @@ impl App {
             Some(HostAuth::Key { .. }) => SecretKind::Passphrase,
             Some(HostAuth::StoredKey { .. }) => {
                 return self.ask_for_stored_key(host_id, AfterUnlock::Reconnect(id));
+            }
+            Some(HostAuth::Bitwarden(item)) => {
+                let item = item.clone();
+                return self.ask_bitwarden(&item, AfterUnlock::Reconnect(id));
             }
             _ => return Task::none(),
         };
@@ -1322,6 +1334,7 @@ impl App {
         // elle, ne remet pas le secret en cause).
         if hard_failure {
             self.remembered.remove(&host_id);
+            self.forget_bitwarden_secret(host_id);
         }
     }
 
@@ -1394,10 +1407,14 @@ impl App {
                 if let Some(page) = &mut self.settings_page {
                     page.section = section;
                 }
+                if section == crate::settings_view::Section::Bitwarden {
+                    return Task::batch([task, self.check_bitwarden()]);
+                }
                 return task;
             }
             Message::Settings(message) => return self.settings_update(message),
             Message::SshKey(message) => return self.ssh_key_update(message),
+            Message::Bitwarden(message) => return self.bitwarden_update(message),
             Message::Plugin(message) => return self.plugin_update(message),
             Message::Docker((host_id, event)) => {
                 let asked = matches!(event, crate::docker_link::DockerEvent::NeedSudo { .. });
@@ -1718,6 +1735,11 @@ impl App {
                 Some(Modal::Secret(SecretPrompt { host_id, .. })) => {
                     self.exec_opening.remove(&host_id);
                 }
+                Some(Modal::Bitwarden(prompt)) => {
+                    if let Some(AfterUnlock::Connect(host_id)) = prompt.then() {
+                        self.exec_opening.remove(&host_id);
+                    }
+                }
                 Some(Modal::ConfirmProposedHosts(proposal)) => self.cancel_proposed_hosts(proposal),
                 _ => {}
             },
@@ -1774,6 +1796,15 @@ impl App {
                 {
                     return self.lock();
                 }
+                // Sans trousseau il n'y a pas d'écran de verrouillage : le coffre Bitwarden se
+                // ferme quand même.
+                if !self.can_lock()
+                    && self.bitwarden_open()
+                    && let Some(after) = self.auto_lock_after
+                    && locking::should_lock(self.last_activity, now, after)
+                {
+                    return self.close_bitwarden();
+                }
             }
             Message::SecretSaveToVault(save) => {
                 if let Some(Modal::Secret(prompt)) = &mut self.modal {
@@ -1815,6 +1846,7 @@ impl App {
                     return self.vault_update(locking::VaultMessage::StatusClicked);
                 }
             }
+            FormAction::OpenBitwarden => return self.bitwarden_update(BwMsg::Open),
             FormAction::SaveFolder(folder) => return self.save_folder(*folder),
             FormAction::Save(host) => {
                 let Ok(store) = &mut self.store else {
@@ -1915,10 +1947,12 @@ impl App {
     /// Valeurs que les dossiers transmettent à l'hôte ou au dossier du formulaire.
     pub(crate) fn refresh_form_inherited(&mut self) {
         let keys = self.key_choices();
+        let bitwarden = self.bitwarden_choices();
         let (Some(form), Ok(store)) = (&mut self.form, &self.store) else {
             return;
         };
         form.keys = keys;
+        form.bitwarden = bitwarden;
         form.inherited = store.inherited(form.inherit_from().as_deref());
     }
 
@@ -2062,6 +2096,9 @@ impl App {
         // Modale ouverte : seul Échap est traité (le champ capte le reste).
         if self.modal.is_some() {
             if *key == Key::Named(Named::Escape) {
+                if matches!(self.modal, Some(Modal::Bitwarden(_))) {
+                    return self.handle(Message::CancelModal);
+                }
                 self.modal = None;
             }
             return Task::none();
@@ -2370,6 +2407,7 @@ impl App {
             return (app, task);
         }
         let mut app = Self::new();
+        app.bitwarden.installed = crate::bitwarden::find().is_some();
         let check = app.startup_update_check();
         let plugins = app.startup_plugin_check();
         let focus = if app.lock_screen.is_some() {
@@ -2958,7 +2996,7 @@ impl App {
         }
         // Verrouillage automatique : seulement si un coffre existe et que l'écran n'est pas
         // déjà verrouillé.
-        if self.can_lock()
+        if (self.can_lock() || self.bitwarden_open())
             && let Some(after) = self.auto_lock_after
         {
             subscriptions.push(iced::event::listen_with(locking::activity));

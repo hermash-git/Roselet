@@ -19,11 +19,12 @@ pub use error::{
     AgentProblem, AuthMethod, ChannelRequest, Error, Refusal, Result, SftpProblem, TunnelProblem,
 };
 pub use hosts::{
-    Conflict, Counts, Folder, HighlightColor, HighlightRule, Host, HostAuth, HostData, HostStore,
-    ImportError, ImportReport, Item, JumpError, LogonAction, Lost, LostFields, MAX_ACTION_TIMEOUT,
-    MAX_ACTIONS, MAX_BUTTONS, MAX_PASSWORDS, MergeReport, Merged, NewIds, NotUnique, Protocol,
-    SessionPassword, Snippet, StoreError, Synced, Touched, folder_ancestors, import_ssh_config,
-    lost_values, merge_fields, merge_lists, merge_values, new_id, normalize_folder,
+    BitwardenItem, BitwardenKind, Conflict, Counts, Folder, HighlightColor, HighlightRule, Host,
+    HostAuth, HostData, HostStore, ImportError, ImportReport, Item, JumpError, LogonAction, Lost,
+    LostFields, MAX_ACTION_TIMEOUT, MAX_ACTIONS, MAX_BUTTONS, MAX_PASSWORDS, MergeReport, Merged,
+    NewIds, NotUnique, Protocol, SessionPassword, Snippet, StoreError, Synced, Touched,
+    folder_ancestors, import_ssh_config, lost_values, merge_fields, merge_lists, merge_values,
+    new_id, normalize_folder,
 };
 pub use known_hosts::{HostKeyStatus, KnownHosts, KnownKey};
 pub use russh::keys::PublicKey;

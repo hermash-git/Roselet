@@ -29,6 +29,7 @@ pub enum Section {
     Security,
     Transfer,
     Sync,
+    Bitwarden,
     Updates,
     Plugins,
 }
@@ -167,6 +168,9 @@ impl App {
                         page.sync = Default::default();
                     }
                     page.section = section;
+                }
+                if section == Section::Bitwarden {
+                    return self.check_bitwarden();
                 }
             }
             SettingsMsg::Transfer(message) => return self.transfer_update(message),
@@ -362,6 +366,7 @@ impl App {
             item(t!("settings-section-security"), Section::Security),
             item(t!("settings-section-transfer"), Section::Transfer),
             item(t!("settings-section-sync"), Section::Sync),
+            item(t!("settings-section-bitwarden"), Section::Bitwarden),
             item(t!("settings-section-updates"), Section::Updates),
             item(t!("settings-section-plugins"), Section::Plugins),
         ]
@@ -376,6 +381,7 @@ impl App {
             Section::Security => self.security_section(page),
             Section::Transfer => self.transfer_section(&page.transfer),
             Section::Sync => self.sync_section(&page.sync),
+            Section::Bitwarden => self.bitwarden_section(),
             Section::Updates => self.updates_section(),
             Section::Plugins => self.plugins_settings_link(),
         };

@@ -450,7 +450,7 @@ pub(crate) mod tests {
         let mut damaged = all[0].clone();
         *damaged.last_mut().unwrap() ^= 1;
         let mut newer = bundle(Vec::new());
-        newer.format += 1;
+        newer.format = crate::transfer::FORMAT + 1;
         let cases = [
             (other, "WrongCode"),
             (damaged, "Damaged"),

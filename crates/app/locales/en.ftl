@@ -1253,3 +1253,54 @@ err-sync-wrong-number = the server announces version { $announced }, but the fil
 err-sync-version-gone = the server no longer keeps this version.
 err-sync-not-unique = a host still has an old identifier (restored file?). Stop syncing here, then link this machine again.
 err-sync-crowded = other machines are sending at the same time.
+
+# Bitwarden or Vaultwarden vault (step 44)
+settings-section-bitwarden = Vaultwarden / Bitwarden
+auth-bitwarden = Bitwarden vault
+bw-hint = Connect with the passwords and SSH keys of your vault, without copying them into Roselet. The vault is only read, through "bw", Bitwarden's official tool.
+bw-memory = The vault's master password is never kept. Secrets that were read stay in memory until the vault is closed or Roselet locks, and Roselet never writes them to disk.
+bw-missing = Bitwarden's "bw" tool was not found on this machine.
+bw-restart = After installing it, restart Roselet if it still cannot find it.
+bw-check = Check
+bw-checking = Reading the account…
+bw-logged-out = "bw" is not signed in to any account. In a terminal, once, with the address of your server (the first line is not needed for bitwarden.com):
+bw-https = "bw" requires an https address, even on a local network.
+bw-account = Account: { $email } on { $server }
+bw-closed = The vault is closed. It also opens when you connect to a host that needs it.
+bw-opened = { $count ->
+    [0] The vault is open. No login or SSH key.
+    [one] The vault is open: { $count } login or SSH key.
+   *[other] The vault is open: { $count } logins and SSH keys.
+ }
+bw-listing = Reading the vault's items…
+bw-refresh = Refresh
+bw-close = Close the vault
+bw-open = Open the vault
+bw-open-title = Open the Bitwarden vault
+bw-open-hint = To read your logins and SSH keys.
+bw-open-for-item = This connection uses "{ $name }".
+bw-master = Vault master password
+bw-opening = Opening the vault, this takes a few seconds…
+bw-reading = Reading the secret from the vault…
+bw-offline = The vault's server did not answer: Roselet is using the last copy kept by "bw" on this machine.
+err-bw-logged-out = "bw" is not signed in to any account: see Settings › Vaultwarden / Bitwarden.
+err-bw-wrong-password = Wrong master password.
+err-bw-locked = The vault was closed or opened again elsewhere, which ends Roselet's access. Open it again.
+err-bw-not-found = This item is no longer in the vault: choose another one in the host or its folder.
+err-bw-reprompt = This item asks for the master password every time it is read: Roselet does not use it.
+err-bw-empty = This item does not hold the expected password or key.
+err-bw-bad-key = The SSH key of this item cannot be read: { $error }
+err-bw-timeout = "bw" did not answer in time.
+err-bw-invalid = Unreadable answer from "bw". A newer version may be needed.
+err-bw-failed = "bw" failed: { $error }
+form-error-bitwarden = Choose an item from the vault.
+form-bitwarden-hint = The secret is read from the vault when connecting. Roselet only keeps the item's name and identifier. The user is still the one in the General section.
+form-bitwarden-chosen = Chosen item: { $name } ({ $kind })
+form-bitwarden-search = Search the vault
+form-bitwarden-choose = Choose
+form-bitwarden-reprompt = asks for the master password every time, cannot be used
+form-bitwarden-none = No login or SSH key with that name.
+form-bitwarden-more = { $count ->
+    [one] { $count } more: refine the search.
+   *[other] { $count } more: refine the search.
+ }

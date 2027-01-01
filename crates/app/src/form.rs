@@ -6,11 +6,12 @@ use iced::widget::{Space, column, container, pick_list, row, scrollable, text};
 use iced::{Alignment, Element, Length, Task};
 use roselet_core::known_hosts::{self, HostKeyStatus};
 use roselet_core::{
-    Folder, HighlightColor, HighlightRule, Host, HostAuth, KnownHosts, Protocol, PublicKey,
-    Zeroizing, normalize_folder,
+    BitwardenItem, Folder, HighlightColor, HighlightRule, Host, HostAuth, KnownHosts, Protocol,
+    PublicKey, Zeroizing, normalize_folder,
     serial::{self, FlowControl, Parity, SerialSettings},
 };
 
+use crate::bitwarden_app::{BwChoices, MAX_SHOWN, kind_label};
 use crate::buttons::{self, ButtonEdit, SnippetChoice};
 use crate::highlights::{self, RuleDraft, RuleEdit};
 use crate::logon::{self, ActionDraft, ActionEdit};
@@ -26,6 +27,8 @@ pub enum AuthChoice {
     Password,
     Key,
     Agent,
+    /// Élément d'un coffre Bitwarden ou Vaultwarden (étape 44).
+    Bitwarden,
 }
 
 /// Section affichée dans la modale (navigation de gauche).
@@ -75,6 +78,11 @@ pub enum FormMessage {
     KeyPath(String),
     /// Clé du trousseau choisie (identifiant 0 = un fichier de clé).
     StoredKey(HostChoice),
+    /// Recherche dans le coffre Bitwarden.
+    BitwardenSearch(String),
+    /// Élément du coffre choisi, par son identifiant.
+    BitwardenItem(String),
+    OpenBitwarden,
     OpenKeychain,
     Browse,
     Browsed(Option<PathBuf>),
@@ -130,6 +138,7 @@ pub enum FormAction {
     SaveFolder(Box<Folder>),
     /// Ouvrir le trousseau, pour choisir une de ses clés.
     OpenKeychain,
+    OpenBitwarden,
     Cancel,
 }
 
@@ -148,6 +157,13 @@ impl KeyChoices {
             None if self.locked => t!("form-key-locked"),
             None => t!("form-key-gone"),
         }
+    }
+}
+
+fn bitwarden_item(auth: &HostAuth) -> Option<BitwardenItem> {
+    match auth {
+        HostAuth::Bitwarden(item) => Some(item.clone()),
+        _ => None,
     }
 }
 
@@ -184,6 +200,10 @@ pub struct HostForm {
     pub key_path: String,
     /// Clé du trousseau (étape 39) ; `None` = fichier `key_path`.
     pub stored_key: Option<u64>,
+    /// Élément du coffre Bitwarden choisi.
+    pub bitwarden_item: Option<BitwardenItem>,
+    pub bitwarden_search: String,
+    pub bitwarden: BwChoices,
     /// Clés du trousseau proposées, remplies par l'app.
     pub keys: KeyChoices,
     pub group: String,
@@ -251,6 +271,9 @@ impl HostForm {
             auth: AuthChoice::Password,
             key_path: "~/.ssh/id_ed25519".into(),
             stored_key: None,
+            bitwarden_item: None,
+            bitwarden_search: String::new(),
+            bitwarden: BwChoices::default(),
             keys: KeyChoices::default(),
             group: String::new(),
             tags: String::new(),
@@ -293,6 +316,7 @@ impl HostForm {
             HostAuth::Key { path } => (AuthChoice::Key, path.display().to_string()),
             HostAuth::StoredKey { .. } => (AuthChoice::Key, "~/.ssh/id_ed25519".to_owned()),
             HostAuth::Agent => (AuthChoice::Agent, String::new()),
+            HostAuth::Bitwarden(_) => (AuthChoice::Bitwarden, "~/.ssh/id_ed25519".to_owned()),
         };
         Self {
             editing: Some(host.id),
@@ -303,6 +327,9 @@ impl HostForm {
             auth,
             key_path,
             stored_key: stored_key_id(&host.auth),
+            bitwarden_item: bitwarden_item(&host.auth),
+            bitwarden_search: String::new(),
+            bitwarden: BwChoices::default(),
             keys: KeyChoices::default(),
             group: host.group.clone().unwrap_or_default(),
             tags: host.tags.join(", "),
@@ -352,8 +379,10 @@ impl HostForm {
             Some(HostAuth::Key { path }) => (AuthChoice::Key, path.display().to_string()),
             Some(HostAuth::StoredKey { .. }) => (AuthChoice::Key, form.key_path.clone()),
             Some(HostAuth::Agent) => (AuthChoice::Agent, String::new()),
+            Some(HostAuth::Bitwarden(_)) => (AuthChoice::Bitwarden, form.key_path.clone()),
         };
         form.stored_key = folder.auth.as_ref().and_then(stored_key_id);
+        form.bitwarden_item = folder.auth.as_ref().and_then(bitwarden_item);
         form.folder = Some(folder.path.clone());
         form.group = folder.path.clone();
         form.user = folder.user.clone().unwrap_or_default();
@@ -458,10 +487,14 @@ impl HostForm {
     }
 
     fn key_path_error(&self) -> Option<String> {
-        if self.is_direct() || self.stored_key.is_some() {
+        if self.is_direct() {
             return None;
         }
         match self.auth {
+            AuthChoice::Bitwarden if self.bitwarden_item.is_none() => {
+                Some(t!("form-error-bitwarden"))
+            }
+            AuthChoice::Key if self.stored_key.is_some() => None,
             AuthChoice::Key if self.key_path.trim().is_empty() => Some(t!("form-error-key-path")),
             AuthChoice::Key if !self.key_path_expanded().is_file() => {
                 Some(t!("form-error-key-missing"))
@@ -481,6 +514,11 @@ impl HostForm {
                 },
             },
             AuthChoice::Agent => HostAuth::Agent,
+            // Sans élément choisi, le formulaire ne s'enregistre pas (voir `key_path_error`).
+            AuthChoice::Bitwarden => match &self.bitwarden_item {
+                Some(item) => HostAuth::Bitwarden(item.clone()),
+                None => HostAuth::Password,
+            },
         }
     }
 
@@ -611,6 +649,19 @@ impl HostForm {
                 self.stored_key = (choice.id != 0).then_some(choice.id);
             }
             FormMessage::OpenKeychain => return FormAction::OpenKeychain,
+            FormMessage::OpenBitwarden => return FormAction::OpenBitwarden,
+            FormMessage::BitwardenSearch(v) => self.bitwarden_search = v,
+            FormMessage::BitwardenItem(id) => {
+                let found = self.bitwarden.items.iter().find(|i| i.id == id);
+                if let Some(item) = found.filter(|i| !i.reprompt) {
+                    self.bitwarden_item = Some(BitwardenItem {
+                        item: item.id.clone(),
+                        name: item.name.clone(),
+                        kind: item.kind,
+                    });
+                    self.bitwarden_search.clear();
+                }
+            }
             FormMessage::Browse => {
                 let start = self.home.join(".ssh");
                 let title = t!("form-choose-key");
@@ -1452,19 +1503,19 @@ impl HostForm {
 
     fn auth_view<'a>(&'a self, t: &'a Theme, errors: &Errors) -> Element<'a, FormMessage> {
         let c = t.colors;
+        let mut methods = vec![
+            (AuthChoice::Inherit, t!("form-auth-inherit")),
+            (AuthChoice::Password, t!("secret-password")),
+            (AuthChoice::Key, t!("form-auth-key")),
+            (AuthChoice::Agent, t!("form-auth-agent")),
+        ];
+        // Proposé seulement à qui a `bw`, ou à un hôte qui s'en sert déjà.
+        if self.bitwarden.installed || self.auth == AuthChoice::Bitwarden {
+            methods.push((AuthChoice::Bitwarden, "Bitwarden".to_owned()));
+        }
         let mut col = column![
             text(t!("form-section-auth")).size(t.text.xl).color(c.text),
-            ui::segmented(
-                t,
-                &[
-                    (AuthChoice::Inherit, t!("form-auth-inherit")),
-                    (AuthChoice::Password, t!("secret-password")),
-                    (AuthChoice::Key, t!("form-auth-key")),
-                    (AuthChoice::Agent, t!("form-auth-agent")),
-                ],
-                self.auth,
-                FormMessage::Auth,
-            ),
+            ui::segmented(t, &methods, self.auth, FormMessage::Auth),
         ]
         .spacing(t.spacing.x(2.5));
         let hint = match self.auth {
@@ -1477,6 +1528,7 @@ impl HostForm {
                         format!("{} ({})", t!("form-auth-key"), self.keys.name(*id))
                     }
                     Some(HostAuth::Agent) => t!("form-auth-agent"),
+                    Some(HostAuth::Bitwarden(item)) => format!("Bitwarden ({})", item.name),
                     _ => t!("secret-password"),
                 };
                 t!("form-auth-inherit-hint", method = method)
@@ -1485,7 +1537,11 @@ impl HostForm {
             AuthChoice::Key if self.stored_key.is_some() => t!("form-stored-key-hint"),
             AuthChoice::Key => t!("form-auth-key-hint"),
             AuthChoice::Agent => agent_hint(),
+            AuthChoice::Bitwarden => t!("form-bitwarden-hint"),
         };
+        if self.auth == AuthChoice::Bitwarden {
+            col = col.push(self.bitwarden_picker(t));
+        }
         if self.auth == AuthChoice::Key {
             col = col.push(self.key_picker(t));
         }
@@ -1510,6 +1566,76 @@ impl HostForm {
         }
         col.push(text(hint).size(t.text.md).color(c.text_muted))
             .into()
+    }
+
+    /// Élément du coffre Bitwarden : celui choisi, puis une recherche si le coffre est ouvert.
+    fn bitwarden_picker<'a>(&'a self, t: &'a Theme) -> Element<'a, FormMessage> {
+        let c = t.colors;
+        let mut col = column![].spacing(t.spacing.x(0.75)).width(Length::Fill);
+        if let Some(item) = &self.bitwarden_item {
+            let kind = kind_label(item.kind);
+            col = col.push(
+                text(t!(
+                    "form-bitwarden-chosen",
+                    name = item.name.as_str(),
+                    kind = kind
+                ))
+                .size(t.text.base)
+                .color(c.text),
+            );
+        }
+        if !self.bitwarden.open {
+            return col
+                .push(ui::secondary_button(
+                    t,
+                    t!("bw-open"),
+                    Some(FormMessage::OpenBitwarden),
+                ))
+                .into();
+        }
+        if self.bitwarden.listing {
+            return col.push(ui::caption(t, t!("bw-listing"))).into();
+        }
+        col = col.push(ui::search_input(
+            t,
+            &t!("form-bitwarden-search"),
+            &self.bitwarden_search,
+            FormMessage::BitwardenSearch,
+        ));
+        let wanted = self.bitwarden_search.trim().to_lowercase();
+        let matches = |i: &&crate::bitwarden::Item| {
+            i.name.to_lowercase().contains(&wanted) || i.user.to_lowercase().contains(&wanted)
+        };
+        let found: Vec<_> = self.bitwarden.items.iter().filter(matches).collect();
+        for item in found.iter().take(MAX_SHOWN) {
+            let mut details = kind_label(item.kind);
+            if !item.user.is_empty() {
+                details = format!("{} · {details}", item.user);
+            }
+            if item.reprompt {
+                details = format!("{details} · {}", t!("form-bitwarden-reprompt"));
+            }
+            let choose = (!item.reprompt).then(|| FormMessage::BitwardenItem(item.id.clone()));
+            col = col.push(
+                row![
+                    column![
+                        text(item.name.as_str()).size(t.text.base).color(c.text),
+                        ui::caption(t, details),
+                    ]
+                    .width(Length::Fill),
+                    ui::link_button(t, t!("form-bitwarden-choose"), choose),
+                ]
+                .spacing(t.spacing.x(1.0))
+                .align_y(Alignment::Center),
+            );
+        }
+        if found.is_empty() {
+            col = col.push(ui::caption(t, t!("form-bitwarden-none")));
+        } else if found.len() > MAX_SHOWN {
+            let more = found.len() - MAX_SHOWN;
+            col = col.push(ui::caption(t, t!("form-bitwarden-more", count = more)));
+        }
+        col.into()
     }
 
     /// D'où vient la clé : un fichier, ou une clé du trousseau.

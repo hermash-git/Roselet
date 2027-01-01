@@ -435,10 +435,11 @@ impl App {
         let c = t.colors;
         let selected = self.selected == Some(host.id);
         let online = self.host_online(host.id);
-        let auth = match host.auth {
+        let auth = match &host.auth {
             HostAuth::Password | HostAuth::Inherit => t!("auth-password"),
             HostAuth::Key { .. } | HostAuth::StoredKey { .. } => t!("auth-key"),
             HostAuth::Agent => t!("auth-agent"),
+            HostAuth::Bitwarden(_) => t!("auth-bitwarden"),
         };
         let (status, status_color) = match (online, host.last_connected) {
             (true, _) => (t!("home-session-open"), c.success),
@@ -673,6 +674,7 @@ impl App {
         let t = &self.theme;
         let c = t.colors;
         let card: Element<'a, Message> = match modal {
+            Modal::Bitwarden(prompt) => self.bitwarden_prompt(prompt),
             Modal::Secret(prompt) => {
                 let host = self.host(prompt.host_id);
                 let (title, placeholder) = match prompt.kind {

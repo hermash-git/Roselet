@@ -12,8 +12,8 @@ use iced::Subscription;
 use iced::futures::channel::mpsc::Sender;
 use iced::futures::{SinkExt, Stream};
 use roselet_core::{
-    Auth, CloseReason, ConnectOptions, HostAuth, LostReason, Protocol, Session, ShellEvent, Target,
-    Zeroizing, local_shell::LocalSpec, serial::SerialSettings,
+    Auth, BitwardenKind, CloseReason, ConnectOptions, HostAuth, LostReason, Protocol, Session,
+    ShellEvent, Target, Zeroizing, local_shell::LocalSpec, serial::SerialSettings,
 };
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
@@ -301,6 +301,11 @@ fn auth(method: &HostAuth, secret: Option<Zeroizing<String>>) -> Auth {
         },
         // Le secret EST la clé, prise dans le trousseau ouvert ; vide = refusée sans trafic.
         HostAuth::StoredKey { .. } => Auth::StoredKey(secret.unwrap_or_default()),
+        // Lu dans le coffre Bitwarden juste avant ; une clé l'est comme celle du trousseau.
+        HostAuth::Bitwarden(item) => match item.kind {
+            BitwardenKind::Password => Auth::Password(secret.unwrap_or_default()),
+            BitwardenKind::Key => Auth::StoredKey(secret.unwrap_or_default()),
+        },
         // Aucun secret : l'agent (variable SSH_AUTH_SOCK) signe à notre place.
         HostAuth::Agent => Auth::Agent { socket: None },
     }

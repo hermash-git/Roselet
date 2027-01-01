@@ -1272,3 +1272,54 @@ err-sync-wrong-number = le serveur annonce la version { $announced }, mais le fi
 err-sync-version-gone = le serveur ne garde plus cette version.
 err-sync-not-unique = un hôte a encore un ancien identifiant (fichier restauré ?). Arrêtez la synchronisation ici, puis reliez de nouveau cette machine.
 err-sync-crowded = d'autres machines envoient en même temps.
+
+# Coffre Bitwarden ou Vaultwarden (étape 44)
+settings-section-bitwarden = Vaultwarden / Bitwarden
+auth-bitwarden = coffre Bitwarden
+bw-hint = Utiliser les mots de passe et les clés SSH de votre coffre pour vous connecter, sans les recopier dans Roselet. Le coffre est seulement lu, par « bw », l’outil officiel de Bitwarden.
+bw-memory = Le mot de passe maître du coffre n’est jamais gardé. Les secrets lus restent en mémoire jusqu’à la fermeture du coffre ou au verrouillage de Roselet, et ne sont jamais écrits sur le disque par Roselet.
+bw-missing = L’outil « bw » de Bitwarden n’a pas été trouvé sur cette machine.
+bw-restart = Après l’installation, redémarrez Roselet s’il ne le trouve toujours pas.
+bw-check = Vérifier
+bw-checking = Lecture du compte…
+bw-logged-out = « bw » n’est connecté à aucun compte. Dans un terminal, une seule fois, avec l’adresse de votre serveur (la première ligne est inutile pour bitwarden.com) :
+bw-https = « bw » exige une adresse en https, même sur un réseau local.
+bw-account = Compte : { $email } sur { $server }
+bw-closed = Le coffre est fermé. Il s’ouvre aussi tout seul à la connexion d’un hôte qui en a besoin.
+bw-opened = { $count ->
+    [0] Le coffre est ouvert. Aucun identifiant ni clé SSH.
+    [one] Le coffre est ouvert : { $count } identifiant ou clé SSH.
+   *[other] Le coffre est ouvert : { $count } identifiants et clés SSH.
+ }
+bw-listing = Lecture des éléments du coffre…
+bw-refresh = Actualiser
+bw-close = Fermer le coffre
+bw-open = Ouvrir le coffre
+bw-open-title = Ouvrir le coffre Bitwarden
+bw-open-hint = Pour lire vos identifiants et vos clés SSH.
+bw-open-for-item = La connexion utilise « { $name } ».
+bw-master = Mot de passe maître du coffre
+bw-opening = Ouverture du coffre, cela prend quelques secondes…
+bw-reading = Lecture du secret dans le coffre…
+bw-offline = Le serveur du coffre n’a pas répondu : Roselet utilise la dernière copie gardée par « bw » sur cette machine.
+err-bw-logged-out = « bw » n’est connecté à aucun compte : voir Réglages › Vaultwarden / Bitwarden.
+err-bw-wrong-password = Mot de passe maître incorrect.
+err-bw-locked = Le coffre a été fermé ou rouvert ailleurs, ce qui coupe l’accès de Roselet. Ouvrez-le de nouveau.
+err-bw-not-found = Cet élément n’est plus dans le coffre : choisissez-en un autre dans l’hôte ou son dossier.
+err-bw-reprompt = Cet élément demande le mot de passe maître à chaque lecture : Roselet ne l’utilise pas.
+err-bw-empty = Cet élément ne contient pas le mot de passe ou la clé attendus.
+err-bw-bad-key = La clé SSH de cet élément est illisible : { $error }
+err-bw-timeout = « bw » n’a pas répondu à temps.
+err-bw-invalid = Réponse de « bw » illisible. Une version plus récente est peut-être nécessaire.
+err-bw-failed = « bw » a échoué : { $error }
+form-error-bitwarden = Choisissez un élément du coffre.
+form-bitwarden-hint = Le secret est lu dans le coffre à la connexion. Roselet ne garde que le nom et l’identifiant de l’élément. L’utilisateur reste celui de la section Général.
+form-bitwarden-chosen = Élément choisi : { $name } ({ $kind })
+form-bitwarden-search = Chercher dans le coffre
+form-bitwarden-choose = Choisir
+form-bitwarden-reprompt = demande le mot de passe maître à chaque fois, non utilisable
+form-bitwarden-none = Aucun identifiant ni clé SSH à ce nom.
+form-bitwarden-more = { $count ->
+    [one] Encore { $count } : précisez la recherche.
+   *[other] Encore { $count } : précisez la recherche.
+ }

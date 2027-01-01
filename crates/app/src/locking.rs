@@ -408,6 +408,7 @@ impl App {
         self.remembered_actions.clear();
         self.remembered_sudo.clear();
         self.after_unlock = None;
+        let bitwarden = self.close_bitwarden();
         self.sync.abandon();
         self.ssh_keys = Default::default();
         self.refresh_form_inherited();
@@ -426,7 +427,7 @@ impl App {
             tab.stop_logon(&t!("logon-stopped"));
         }
         self.lock_screen = Some(LockScreen::new(false));
-        iced::widget::operation::focus(UNLOCK_INPUT)
+        Task::batch([bitwarden, iced::widget::operation::focus(UNLOCK_INPUT)])
     }
 
     pub(crate) fn vault_update(&mut self, message: VaultMessage) -> Task<Message> {

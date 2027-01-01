@@ -2,6 +2,8 @@
 
 pub mod app;
 pub mod app_dirs;
+pub mod bitwarden;
+pub mod bitwarden_app;
 pub mod buttons;
 pub mod capture;
 pub mod chain;

@@ -27,10 +27,24 @@ use crate::{errors, t, ui};
 
 /// Extension des fichiers d'export.
 pub const EXTENSION: &str = "roselet";
-/// Version du contenu ; un fichier plus récent est refusé au lieu d'être lu à moitié.
-pub(crate) const FORMAT: u32 = 1;
+/// Version du contenu ; un fichier plus récent est refusé au lieu d'être lu à moitié. La 2
+/// (étape 44) ajoute les hôtes dont le secret est dans un coffre Bitwarden.
+pub(crate) const FORMAT: u32 = 2;
 /// Taille maximale d'un fichier à importer.
 const MAX_FILE: u64 = 16 * 1024 * 1024;
+
+/// Version la plus ancienne qui sait lire cette liste : les Roselet d'avant continuent de
+/// lire les fichiers et la synchronisation tant qu'aucun hôte n'utilise Bitwarden.
+pub(crate) fn needed_format(list: &HostData) -> u32 {
+    let bitwarden = |auth: &HostAuth| matches!(auth, HostAuth::Bitwarden(_));
+    if auths(list).any(bitwarden) { 2 } else { 1 }
+}
+
+/// Méthodes d'authentification de la liste, dossiers compris.
+fn auths(list: &HostData) -> impl Iterator<Item = &HostAuth> {
+    let folders = list.folders.iter().filter_map(|f| f.auth.as_ref());
+    list.hosts.iter().map(|h| &h.auth).chain(folders)
+}
 
 /// Contenu du fichier, en clair (en mémoire seulement). Pas de `Debug` : il porte des secrets.
 #[derive(Clone, Serialize, Deserialize)]
@@ -165,13 +179,14 @@ impl Bundle {
                 })
                 .collect();
         }
+        let list = store.export();
         Ok(Bundle {
-            format: FORMAT,
+            format: needed_format(&list),
             app: env!("CARGO_PKG_VERSION").to_owned(),
             exported_at: u64::try_from(jiff::Timestamp::now().as_second()).unwrap_or_default(),
             sync_version: 0,
             settings: settings.portable(),
-            list: store.export(),
+            list,
             server_keys,
             host_secrets,
             action_secrets,
@@ -221,8 +236,7 @@ impl Bundle {
     }
 
     pub(crate) fn auths(&self) -> impl Iterator<Item = &HostAuth> {
-        let folders = self.list.folders.iter().filter_map(|f| f.auth.as_ref());
-        self.list.hosts.iter().map(|h| &h.auth).chain(folders)
+        auths(&self.list)
     }
 
     /// Hôtes et dossiers qui se connectent avec un fichier de clé, jamais exporté.
@@ -1253,10 +1267,28 @@ pub(crate) mod tests {
         assert_eq!(secret(&app, "web").as_deref(), Some("ancien"));
     }
 
+    /// Une version d'avant l'étape 44 doit dire « fichier trop récent » au lieu d'« illisible »,
+    /// et seulement quand elle ne saurait vraiment pas lire la liste.
+    #[test]
+    fn the_format_rises_only_for_hosts_that_use_bitwarden() {
+        let mut list = HostData::default();
+        assert_eq!(needed_format(&list), 1);
+        list.folders.push(roselet_core::Folder {
+            path: "Client".into(),
+            auth: Some(HostAuth::Bitwarden(roselet_core::BitwardenItem {
+                item: crate::bitwarden::tests::LOGIN.into(),
+                name: "web".into(),
+                kind: roselet_core::BitwardenKind::Password,
+            })),
+            ..Default::default()
+        });
+        assert_eq!(needed_format(&list), 2);
+    }
+
     #[test]
     fn newer_or_damaged_files_are_refused_without_showing_their_content() {
         assert_eq!(
-            Bundle::parse(b"format = 2\nnew = 1\n").err(),
+            Bundle::parse(b"format = 3\nnew = 1\n").err(),
             Some(BundleProblem::Newer)
         );
         let broken = b"format = 1\n[[host_secret]]\nid = \"hunter2\"\nsecret = \"hunter2\"\n";
